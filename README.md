@@ -21,7 +21,7 @@
 
 This is **not a reproducibility project**. The target is work whose computation was *infeasible or un-conceived in its era*: hand-integrated equations, graphical solutions, relaxation methods, analyses that stopped at "a digital computer could evaluate this." We run what they couldn't.
 
-The pipeline: **harvest → relevance filter → OCR → AI review → re-simulate → publish.** A 937 GB corpus of 96,321 papers (NASA NTRS/NACA 1950–1980, OSTI/NIST/DTIC planned) feeds a GLM-OCR stage served through vLLM on fractional GPUs. A relevance filter scores papers up for theoretical/analytic/proposed-but-uncomputed work and down for "we ran X" — wind-tunnel data doesn't re-simulate; Orr-Sommerfeld spectra do.
+The [master plan](research/MASTER_PLAN.md) starts with the existing OCR release. **Loop 1** scouts the Markdown for testable questions; **Loop 2** assigns a shortlisted paper to an agentic worker that runs a solver under Slurm using CVMFS software. Automated checks precede independent review, and publication requires human approval. See the [review findings](research/REVIEW_FINDINGS.md) for known input and validation limits.
 
 The corpus itself lives on Vulcan project storage, not in this repo — the manifest is the source of truth: one JSON line per paper with `doc_id`, `year`, `sha256`, `bytes`, `pages`, and `category`. This repo holds the pipeline that operates on it.
 
@@ -30,7 +30,7 @@ The re-simulation stage follows the pattern proven in [example-using-agenticai](
 ## ✨ Features
 
 - **Full-Era Harvest** — complete NTRS sweep 1950–1980, all research types, sha256-verified manifest as single source of truth
-- **Era-Aware Relevance Filter** — scores analytic/theoretical work over empirical test reports before compute is spent on OCR
+- **Era-Aware Relevance Filter** — scores analytic/theoretical work over empirical test reports after OCR, before solver time is allocated
 - **GLM-OCR via vLLM** — scanned typewriter-era pages to clean Markdown, equations rendered as LaTeX
 - **SLURM-Native** — self-chaining harvest jobs, page-sharded OCR arrays, fractional L40S slices
 - **Simulation-First Layout** — every paper's solver, job script, results, and AI review live side-by-side
@@ -46,7 +46,7 @@ This repo holds the pipeline; the corpus lives on Vulcan project storage.
 
 ```bash
 git clone git@github.com:ualberta-rcg/research-revisited.git
-# pipeline stages land here as they come online — see STATUS.md
+# pipeline stages land here as they come online — see research/MASTER_PLAN.md
 ```
 
 ### Re-Simulating a Paper
