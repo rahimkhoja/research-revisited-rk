@@ -1,0 +1,457 @@
+# Research Revisited — Unified Master Plan
+
+*Status: Comprehensive architecture & execution plan (December 2026). Supersedes the earlier partial draft in [`research/MASTER_PLAN.md`](./research/MASTER_PLAN.md) by integrating the full design-chat archive ([`references/design-chats/`](./references/design-chats/README.md)), implementation review ([`research/REVIEW_FINDINGS.md`](./research/REVIEW_FINDINGS.md)), prior-art deep dives ([`research/RESEARCH.md`](./research/RESEARCH.md), [`research/SLURM_AGENTIC_PRIOR_ART.md`](./research/SLURM_AGENTIC_PRIOR_ART.md)), the proven per-paper prototype ([`references/example-using-agenticai/naca-papers/PROCESS.md`](./references/example-using-agenticai/naca-papers/PROCESS.md)), and a direct audit of the 96,321-document NTRS corpus. Companion open decisions & recommendations live in [`QUESTIONS.md`](./QUESTIONS.md). This document is intentionally structured into modular sections so it can later be split into focused sub-plans (see [Section 10](#10-planned-sub-plan-breakdown)).*
+
+---
+
+## 1. Mission, Philosophy & Output Taxonomy
+
+### 1.1 Reanalysis First — Not Just "Discovery Hunting"
+
+**Research Revisited** is an open, multi-site, agent-assisted pipeline for **systematic computational replication, reanalysis, and extension** of historical 1950–1980 US federal technical reports (starting with NASA NTRS/NACA).
+
+A central lesson from earlier design discussions is that **retesting hypotheses and confirming "boring" valid work is first-class science**, not a consolation prize:
+
+- **Computability, not novelty, is the selection criterion.** Asking an agent to "find missed discoveries" induces sycophancy, goalpost drift, and hallucinated breakthroughs. Asking *"can we cleanly re-run this paper's equations, hypotheses, or deferred calculations on modern solvers and verify every number against the scan?"* produces a defensible scientific artifact for every attempted paper.
+- **Confirmed replications (`[Re]`) matter.** Re-running classic analytic or hand-integrated results with open, reproducible solvers validates historical baselines, builds a reusable solver-template library, and establishes honest error bars.
+- **Discrepancies and extensions ("diamonds") emerge from verified baselines.** When a modern solver disagrees with a printed equation (as in the Pekeris 1951 pilot) or completes a calculation the original authors explicitly deferred (as in the Lessen 1950 pilot), the finding is credible *precisely because* the pipeline treats agreement, discrepancy, and inability to verify with equal rigor.
+- **Framing:** Externally, the project produces **computational reanalyses and replications** — not "AI peer review of NASA." Internal multi-model review gates (`R1`–`R7`) review *our own* work before humans or external venues ever see it.
+
+### 1.2 Four Non-Negotiable Engineering Invariants
+
+1. **Physics before prose.** Deterministic programmatic checks on raw solver outputs (known-answer verification, baseline comparison within an uncertainty band, grid/step convergence, conservation/invariants, provenance completeness) are computed and **immutable** before any LLM reviewer sees a case. No LLM vote can override a failed quantitative gate.
+2. **Source scan over OCR transcript.** GLM-OCR Markdown is the fast search transcript; **rendered PDF page crops** (with headers, units, signs, exponents, and captions) are the authority for load-bearing historical numbers.
+3. **Hard-coded shell around agentic stages.** Fixed, deterministic code owns scheduling, leases, token/compute budgets, retry caps, schema validation, page rendering, Git state transitions, and gate enforcement. AI agents operate *inside* bounded stages (reading, formulating questions, writing solvers, debugging cluster runs, independent verification, and drafting reports).
+4. **Human gate & institutional rigor.** Empirical replication experiments (including the PNAS 288-researcher RCT summarized in [`research/SLURM_AGENTIC_PRIOR_ART.md`](./research/SLURM_AGENTIC_PRIOR_ART.md)) show autonomous AI-led teams lag AI-assisted/human teams sharply (37% vs. 91–94%). All outputs during Pilot Phases 0–2 require human sign-off; post-pilot, human PR approval remains mandatory for every Discrepancy, Completion, or Exploration claim, and nothing is ever auto-submitted to arXiv.
+
+### 1.3 Two-Level Verdict Model & 6+1 Output Taxonomy
+
+A single paper often contains multiple testable claims with different outcomes (for example, confirming an asymptotic limit while uncovering an arithmetic error in one printed equation). We therefore separate **claim-level audit verdicts** from the **report-level output type**:
+
+- **Claim-level verdicts** (stored as an array in `evidence/claims.json` and `state.json`):
+  - `Confirmed` — reproduces the historical target within the pre-declared combined uncertainty band.
+  - `Refined-Discrepancy` — independently verified mismatch against a printed number, equation, or approximation after ruling out OCR, unit, and solver errors.
+  - `Extended` — completes a calculation the original authors deferred or tests a pre-registered extension beyond their compute envelope.
+  - `Unverifiable` — first-class outcome with mandatory reason code: `ocr-illegible`, `unanchored-ocr`, `missing-geometry`, `missing-bc`, `missing-inputs`, `solver-divergence`, `environment-failure`, `no-baseline-target`, or `rights-hold`.
+
+- **Report-level 6+1 output taxonomy** (modeled on ReScience C `[Re]` / `[¬Re]`):
+
+| Output Type | When Assigned | Target Template | Post-Pilot Gate *(Pilot = All Human-Gated)* |
+|---|---|---|---|
+| **Replication `[Re]`** | Primary baseline claims `Confirmed`; no discrepancy or extension claimed | [`templates/AEROSPACE_PAPER_TEMPLATE.md`](./templates/AEROSPACE_PAPER_TEMPLATE.md) or [`templates/COMPUTE_PAPER_TEMPLATE.md`](./templates/COMPUTE_PAPER_TEMPLATE.md) | Auto-publish after CI + R6 pass |
+| **Failed replication `[¬Re]`** | Primary baseline unresolved or `Unverifiable` after bounded retries; full failure record preserved | Lightweight `[¬Re]` note template *(to add under `templates/`)* | Auto-publish after CI + R6 pass |
+| **Completion note** | Baseline `Confirmed` + authors' explicitly deferred calculation `Extended` | Full paper template (`AEROSPACE` or `COMPUTE`) | **Human PR gate** |
+| **Discrepancy note** | Independently verified `Refined-Discrepancy` (scan, units, and solver double-checked) | Full paper template (`AEROSPACE` or `COMPUTE`) | **Strict human PR gate** |
+| **Exploration note** | Creative/`explore` mode hypothesis (pre-registered in `card.md`) `Extended` | Full paper template (`AEROSPACE` or `COMPUTE`) | **Human PR gate** |
+| **Assessment record** | Paper determined non-simulatable at Intake/Card (e.g., purely empirical test report) | Short assessment card template *(to add under `templates/`)* | Auto-publish after CI pass |
+| **Digest** *(+1 periodic)* | Meta-science synthesis across cohorts ("1950s: N scouted, M simulated, K confirmed, funnel costs…") | Digest template | **Human PR gate** |
+
+Every output carries a standardized provenance frontmatter/footer block (`doc_id`, agency report series, `output_type`, `claim_verdicts`, `corpus_index_version`, `models_used`, `git_commit`, `job_ids`, `site`, AI disclosure). [`templates/check_paper.py`](./templates/check_paper.py) — which already enforces required sections, word limits, conclusion citation rules, and SC26 `C1..Cn` ↔ `A1..An` artifact traceability — will be extended in Phase 0 to validate provenance frontmatter and the lightweight templates.
+
+---
+
+## 2. Verified Dataset & Producer-to-Consumer Input Contract
+
+### 2.1 Measured Corpus Baseline (NASA NTRS/NACA, 1950–1980)
+
+Direct audit of the existing harvest manifest (`manifest.jsonl`) and OCR campaign artifacts establishes the exact starting dataset:
+
+| Metric | Verified Value |
+|---|---|
+| Source harvested | **100% NASA NTRS/NACA** (0 DOE OSTI harvested yet; `harvest_osti.py` is future Phase 4 scope) |
+| Unique documents (`doc_id`) | **96,321** (0 duplicate `doc_id`s in manifest) |
+| Harvest status | **96,277** `status="ok"`, **44** `status="pdf_corrupt"` |
+| Era span | **1950–1980** (1950–1963: 397–1,003 docs/yr; 1964: 2,159; 1965–1980: 4,175–6,342 docs/yr) |
+| Raw PDF volume | **774.47 GiB** (~937 GB total on disk including 100-page `.chunks/` and OCR files) |
+| Total PDF pages | **6,870,260 pages** (~71 pages/doc average) |
+| Flat GLM-OCR Markdown volume | **~6 GB** total across the corpus (fits in a single cheap CPU/LLM Loop 1 pass) |
+| Top manifest categories | `CONTRACTOR_REPORT` (44,526; 46.2%), `OTHER` (26,511; 27.5% — includes many NACA RMs/TNs), `TECHNICAL_MEMORANDUM` (12,266; 12.7%), `CONFERENCE_PAPER` (7,784; 8.1%), `PREPRINT` (1,323), `SPECIAL_PUBLICATION` (1,100), `TECHNICAL_PUBLICATION` (746), `REPRINT` (711 — 0.7%, skipped by Scout) |
+
+**Manifest JSONL schema:** `{doc_id, source, year, url, native_id, sha256, bytes, pages, status, category}`. Note that `subtype` is absent in ~80% of rows and must **never** be treated as a required field.
+
+### 2.2 Critical OCR Producer Caveats (From Audit + `REVIEW_FINDINGS.md`)
+
+Downstream code must never assume that `status="ok"` + a nonempty `.md` file + a shard `COMPLETE` marker means a clean, page-anchored transcript:
+
+1. **Two distinct OCR producers ran over the corpus:**
+   - **Legacy `ocr_run.py` (host-torch GLM-OCR, early docs):** Concatenated pages with **zero** `<!-- p=N -->` page markers and wrote `<!-- ocr_failed: ... -->` on document-level error. Real counterexample verified in our curated sample set: `NTRS-19930092073` (15-page PDF, 38,054 bytes of Markdown, **0 page markers**).
+   - **Production `ocr_vllm.py` (vLLM serving `zai-org/GLM-OCR`):** Writes `<!-- p=N -->` and `<!-- p=N OCR failed -->` markers, slices documents >100 pages into 100-page `.chunks/` files, and writes final `.md` atomically. Across 275 shard failure logs, it logged 13,942 failure entries touching 12,285 docs, with **55 documents hitting ≥3 counted failures** (deferred even where every year shard touched `COMPLETE`).
+2. **Reused chunks lose truncation telemetry:** When `ocr_vllm.py` resumes a >100-page document, existing nonempty chunk `.md` files are concatenated without restoring prior truncation/failure counters. Absence of a truncation warning therefore means `truncation_status = "unknown"`, never "proven untruncated."
+3. **Pagination convention:** All programmatic joins, bounding boxes, and page crops use **1-indexed physical PDF page numbers**. Printed report page numbers (which often differ from physical PDF pages due to CASI disclaimers or unnumbered covers — e.g., 48 vs. 49, 30 vs. 28, 17 vs. 18 in our sample set) are used only in human-facing prose and always explicitly labeled.
+4. **Known OCR boilerplate & artifacts:** Multi-page CASI "General Disclaimer" fronts, microfiche notices on `p=1`, VLM filler text on blank pages, and degraded 1950s typewriter tables/subscripts.
+
+### 2.3 Versioned Input Index Contract (Phase 0 Deliverable)
+
+The science pipeline does **not** operate or modify the upstream OCR campaign. Instead, Phase 0 produces a read-only, dated **`corpus_index.v1.jsonl`** (plus `.meta.json` with generation timestamp and summary counts) reconciling every manifest row by `doc_id`:
+
+```json
+{
+  "doc_id": "NTRS-19680027714",
+  "year": 1968,
+  "category": "TECHNICAL_MEMORANDUM",
+  "series": "NASA TM",
+  "pdf_relpath": "1968/orig/TECHNICAL_MEMORANDUM/NTRS-19680027714.pdf",
+  "md_relpath": "1968/ocr/TECHNICAL_MEMORANDUM/NTRS-19680027714.md",
+  "pdf_sha256": "...",
+  "md_sha256": "...",
+  "pdf_pages": 24,
+  "marker_scheme": "p_comment",
+  "failed_pages": [],
+  "missing_pages": [],
+  "duplicate_or_oob_pages": [],
+  "truncation_status": "unknown",
+  "producer": "ocr_vllm",
+  "ocr_coverage": "complete"
+}
+```
+
+- Every Loop 1 and Loop 2 run pins `corpus_index_version` and `md_sha256` / `pdf_sha256`.
+- Documents with `marker_scheme: "none"` remain searchable in Loop 1, but are tagged **`unanchored`** and blocked from numeric citations until physical page alignment or targeted re-OCR succeeds.
+- Never invent page numbers by dividing text evenly.
+
+### 2.4 Why the Corpus Stays Off GitHub (and What Enters the Repo)
+
+GitHub enforces strict repository limits (50 MiB file warning, 100 MiB hard file cap, 2 GB push cap, degraded UI/perf above ~3,000 entries per directory). Accordingly:
+
+- **NEVER in GitHub:** The 774.47 GiB PDF archive, the ~6 GB full OCR Markdown dump, raw `.chunks/`, and large solver outputs (>~50 MiB meshes, restart files, trajectories).
+- **HOW sites get the corpus:** The ~6 GB OCR Markdown + `corpus_index.v1.jsonl` is small enough to mirror once per Scout site (via Globus, Hugging Face archive, or local staging). Worker sites running Loop 2 do **not** even need a 774 GiB local PDF mirror — they can fetch the single claimed paper's PDF on demand from a local mirror, Hugging Face archive, or the public NTRS URL, verifying `pdf_sha256` against the pinned index.
+- **WHAT enters GitHub:** Only **selected candidate and completed paper bundles** sharded by year under `papers/<year>/<doc_id>/` — containing lightweight state, rationale, locked problem cards, grounded numeric JSON, load-bearing page PNG crops, solver code, templated job scripts, verbatim logs, compact CSVs/figures, reviews, and reports. Any artifact >~50 MiB stays at the producing site (or Hugging Face / GitHub Release) referenced in Git via `pointer.json` + `sha256`.
+
+---
+
+## 3. Portable Two-Zone Site Workspace (Site-Agnostic Architecture)
+
+The pipeline is built to run on **any** participating compute environment — university HPC clusters, national Alliance clusters, cloud VMs, or local workstations — without assuming a single institution's filesystem or scheduler.
+
+### 3.1 Two-Zone Separation Convention
+
+Every participating site initializes a local working directory wherever its storage policies dictate (**Zone 1**), and maintains a clean checkout of the public repository nested inside it (**Zone 2**):
+
+```text
+<site-workspace>/                     # ZONE 1 — Site-private, NEVER committed to Git
+├── config/
+│   └── site.local.yaml               # Local paths, scheduler account/QOS, proxy URL, corpus root
+├── secrets/                          # chmod 700; keys chmod 600 (repo PAT/deploy key, AI API keys, HF/Globus tokens)
+├── corpus/                           # Local mirror, read-only symlink, or on-demand PDF/OCR cache
+├── cache/                            # Python venvs, Apptainer .sif images, matplotlib/model caches
+├── scratch/                          # Ephemeral solver working dirs and large (>50 MiB) binary outputs
+├── logs/                             # Site tick and dispatcher logs
+├── orphans/                          # Preserved local work if a worker loses its Git lease mid-run
+└── repo/
+    └── research-revisited/           # ZONE 2 — Clean public GitHub clone (100% PII-free, portable)
+```
+
+- **Why this works everywhere:** Secrets, local paths, scheduler account names, raw corpus storage, and personal scratch stay strictly in Zone 1. Zone 2 stays identical, portable, and safe to share publicly across every collaborating site.
+- A pre-commit hook and CI gate enforce Zone 2 hygiene (rejecting local absolute paths, account codes, secret patterns, and files >50 MiB).
+
+### 3.2 Pluggable Site Adapters (`sites/<site>.yaml`)
+
+Each participating site registers a non-secret public profile in `sites/<site>.yaml` (combined at runtime with Zone 1 `site.local.yaml`):
+
+| Adapter Layer | Supported Backends |
+|---|---|
+| **Scheduler** | `slurm` (self-chaining `sbatch --begin` ticks where cron/scrontab are disabled), `pbs`, `cron`/`systemd` (cloud VM / workstation), `manual-local` |
+| **Software Environment** | `cvmfs-lmod` (discovered dynamically via `module spider`), `apptainer` (pinned `.sif` digests), `docker` (cloud/workstation), `venv` |
+| **Git & Network Transport** | `direct-https` (workstation/cloud), `https-proxy` (e.g., proxy-gated HPC compute nodes where SSH/raw TCP is blocked), `push-relay` (login-node/edge relay), `globus-compute` (Academy/Globus Compute outbound adapter for air-gapped national HPC clusters) |
+| **Corpus Access** | `local-mirror`, `readonly-shared-fs`, `on-demand-fetch` (by verified `pdf_sha256` from mirror/HF/NTRS) |
+
+---
+
+## 4. Two-Stage / Two-Loop Pipeline
+
+The architecture decouples cheap, exhaustive corpus scanning (**Loop 1**) from deep, solver-verified reanalysis (**Loop 2**), using **GitHub as the asynchronous bus** between them. No stage talks directly to another; each stage reads and writes structured, versioned state.
+
+```text
+Pinned Corpus Index (96,321 NTRS docs, ~6 GB OCR MD)
+  │
+  ▼
+[LOOP 1: SCOUT / SEEDER]  (CPU + cheap/local LLM, sharded by year)
+  ├─ Pre-scan QC: strip CASI boilerplate (keep physical pages), skip REPRINT, parse p=1 rights/declassification
+  ├─ Two-Channel Filter: Channel A (compute-limit language) + Channel B (equation/table-dense analytic work)
+  ├─ Computability Triage (fixed rubric, verbatim quotes + physical page numbers, OpenAlex context-only)
+  ├─ R1 Audit: independent cross-family review of stratified accepts, rejects, and neither-channel sample
+  └─ Emits: papers/<year>/<doc_id>/{seed.md, state.json (status: candidate)}  +  seed/<year>.rejects.jsonl
+  │
+  ▼  (Any site claims one candidate via atomic Git lease)
+[LOOP 2: WORKER / REANALYSE]  (Hard-coded shell around agentic stages + R2–R7 reviews)
+  ├─ Stage 2: Intake (verify sha256, rights gate, pdftoppm crops, optional ephemeral DocumentService/RAGFlow)
+  ├─ Stage 3: Questions + R2 (propose 2–4 questions -> independent model ranks -> extras to tangent.md)
+  ├─ Stage 4: Deep Read & Pre-registered Card + R3 (grounded evidence/inputs.json -> hash-locked card.md)
+  ├─ Stage 5: Build + R4 (solver + known-answer test -> independent code review against card.md)
+  ├─ Stage 6: Run (pure solver job under Slurm/local — NO git inside compute jobs; checkpoint + --requeue)
+  ├─ Stage 7: Immutable Programmatic Physics Gates (fail-closed: verification, baseline band, convergence, invariants)
+  ├─ Stage 8: Independent Verify / 2nd Solve + R5 (different model family, card.md + crops only)
+  ├─ Stage 9: Report + R6 (templated report.md + claim-to-evidence entailment audit)
+  └─ Stage 10: CI Gate (check_paper.py + bundle checks) -> Human Gate -> Publish -> Retire Workbench -> R7
+```
+
+### 4.1 Loop 1 — Scout / Seeder (Two-Channel Computability Triage)
+
+- **Claim unit:** One year at a time via `seed/<year>.json` lease, walking oldest to newest (1950 → 1980). Rejected documents are appended to `seed/<year>.rejects.jsonl` with reason codes so they are never rescanned unless rules change.
+- **Why two channels are mandatory:** Full-corpus census measurements show strict compute-limit phrases match ~6,430 docs (6.7%) overall, peaking in 1965–1975 — while 1955 uses `"digital computer"` vocabulary in only **2.6%** of papers. A keyword-only filter would erase the richest pre-1958 NACA analytic slice.
+  - **Channel A:** Explicit compute-limit / deferral / hand-calculation vocabulary (e.g., relaxation methods, prohibitive degrees of freedom, desk-calculator truncation, named historical computers).
+  - **Channel B:** Equation-dense and table-dense analytic papers lacking experimental-apparatus dominance (and flagging experimental reports separately when they provide clean baseline targets rather than blind exclusion).
+- **Selection rubric:** "No quote, no promotion." Every candidate ticket (`seed.md`) must quote the specific equations, tables, or deferred calculations with physical PDF page numbers, estimate the solver tier (`scipy`, `su2`, `openfoam`, `fem`), and assign an initial `kind` (`replication`, `completion`, `revisit`, `explore`).
+- **OpenAlex role:** Recall-oriented context & prior-work lookup only — **never** a novelty rejection gate (an absent OpenAlex hit does not prove novelty, and a known citation does not disqualify a clean replication).
+- **Sensitivity gate on `p=1`:** Sampled NACA Research Memoranda carry historical classification/declassification cover stamps. Loop 1 records cover-page markings; ambiguous records are tagged `sensitivity: review-required`, blocked from external commercial AI APIs, and routed to human review.
+- **R1 Scout Review:** A different model family periodically audits a stratified sample of accepted, rejected, and **neither-channel** papers (reporting true denominators and recall estimates rather than mistaking queue size for screening accuracy).
+
+### 4.2 Loop 2 — Worker / Reanalyse (Split-Phase, Anti-Drift, HPC-Native)
+
+Loop 2 enforces a strict **hard-coded outer shell** around isolated agentic stages, adopting five proven patterns from recent 2025–2026 HPC-agent research ([`research/SLURM_AGENTIC_PRIOR_ART.md`](./research/SLURM_AGENTIC_PRIOR_ART.md)):
+
+1. **Split-phase compressed handoffs (*HPC-AutoResearch*):** Each stage reads only the compact, structured artifacts produced by prior stages (`intake.md`, `card.md`, `evidence/inputs.json`, `RESULTS.md`, `env.json`) rather than carrying an ever-growing transcript across build/debug retries.
+2. **Pre-registered locked goal (`card.md`) + `tangent.md`:** Once R3 passes, `card_sha256` is committed to `state.json` *before* any solver code runs (verifiable via `git merge-base --is-ancestor`). Workers cannot silently move goalposts; interesting side questions are recorded in `tangent.md` and recycled into future Intake tickets.
+3. **No Git inside Slurm compute jobs (*DataLad Slurm*):** Compute jobs run clean, unmodified solver scripts writing outputs to declared Zone 1/scratch directories. Only the lightweight coordinator/finish step validates outputs and commits to Git — preventing Lustre Git lock races and simplifying air-gapped compute nodes.
+4. **Checkpoint + Slurm `--requeue` (*RASER*):** Multi-hour CFD/FEA templates checkpoint state periodically and handle preemption/walltime signals cleanly.
+5. **Good HPC citizenship (*Harvard FASRC* & *ASCEND*):** Zero heavy agent/Python execution on login nodes; pre-submission syntax (`py_compile`) + site-policy validation before `sbatch`; strict per-tick job-submission caps; bundle sweeps into throttled Slurm arrays (`--array=1-N%K`); bounded retry budget (`max_attempts = 3` solver builds, ≤1 review bounce-back per stage before human escalation).
+
+### 4.3 Independent Multi-Model Review Gates (`R1`–`R7`)
+
+Every review gate enforces **strict information isolation** and **different model families** (`reviewer.family != author.family`):
+
+| Gate | Stage | Reviewer Sees | Reviewer Does NOT See | Failure Action |
+|---|---|---|---|---|
+| **R1** | Scout sample | Stratified sample of picks, rejects, neither-channel | Scout prompt internals | Calibrate Loop 1 rubric |
+| **R2** | Questions | Paper + 2–4 proposed questions | — | Ranks top question; extras → `tangent.md` |
+| **R3** | Card (Pre-reg) | `card.md` + `evidence/inputs.json` + PDF crops | Any solver code | Bounce once → escalate to human |
+| **R4** | Build | `sim/` code + known-answer test + locked `card.md` | Simulation results | Explain-it-back equation/unit/sign check |
+| **R5** | Verify / 2nd Solve | Locked `card.md` + PDF crops ONLY | Solver 1 code/logs | Independent 2nd solve (ideally cross-site); disagreement escalates to human |
+| **R6** | Interpretation | `report.md` + `results/` + `evidence/` + physics gate JSON | Solver 1 prose chain | Claim-to-evidence entailment check; downgrades overclaims |
+| **R7** | Retrospective | Full paper history post-finish | — | Logs failure patterns + reviewer pass rates (flags >95% rubber-stamping) |
+
+---
+
+## 5. Hybrid Document Grounding & Ephemeral RAGFlow Workbench
+
+### 5.1 Honest Assessment & Recommended Role of RAGFlow
+
+Based on our design-chat archive and document-intelligence research ([`research/RESEARCH.md`](./research/RESEARCH.md), [`research/REVIEW_FINDINGS.md`](./research/REVIEW_FINDINGS.md)):
+
+- **Where RAGFlow is the WRONG tool:**
+  1. **Loop 1 corpus screening:** Scanning ~6 GB of flat OCR Markdown with regex + structured LLM triage is orders of magnitude faster and exhaustive, whereas cosine similarity destroys lexical deferral signals (~0.97 similarity with or without compute-limit phrasing) and only returns top-k matches.
+  2. **Sole numeric source of truth:** RAGFlow's DeepDoc parser is CPU-only, trained on modern born-digital PDFs, lacks a peer-reviewed archival accuracy evaluation, and emits chunk-level `positions` (not verified cell-level numeric spans) with known skew/rotated-table/merged-cell failure modes.
+- **Where RAGFlow adds real value (Hybrid Ephemeral Workbench):**
+  - Long **100–400 page NASA Contractor Reports** (46% of the corpus) where full-text context windows choke, and **cross-paper citation chasing** (resolving *"airfoil coordinates from NACA TN 1234"* across multiple reports).
+  - Because RAGFlow runs as a multi-service Docker Compose stack (Elasticsearch/Infinity, MySQL, MinIO, Redis), it cannot run on HPC login/compute nodes — it runs off-cluster (e.g., an institutional/cloud persistent VM) and is queried via HTTPS API from Loop 2.
+
+### 5.2 Abstracted `DocumentService` Interface
+
+To keep the pipeline clean and swap-ready (whether backed by RAGFlow or a lighter custom doc-service later), Loop 2 interacts with documents through a narrow interface:
+
+```text
+DocumentService:
+  ingest(doc_id, pdf_path, ocr_md_path) -> handle
+  query(handle, question, page_range?)  -> passages[]
+  get_layout_bboxes(doc_id, page)       -> boxes[]
+  render_crop(doc_id, page, bbox)       -> png_path + sha256
+  retire(handle)                        -> void
+```
+
+- **Default lightweight backend (short papers ≤50 pp):** Direct physical-page slicing on `<!-- p=N -->` + `pdftoppm` crops + geometry-only layout extraction via **Docling** (MIT, TableFormer, air-gapped capable) or **PaddleOCR PP-StructureV3** (Apache-2.0, four-corner skew/warp correction for old scans), addressed with MinerU-style locators (`doc:{id}/page:{p}/block:{b}`).
+- **Optional RAGFlow backend (long reports >50–100 pp & cross-paper lookup):** Loaded ephemerally at Loop 2 **Intake** and **deleted on paper Retirement** while all durable artifacts remain in Git. DeepDoc's extracted text is **never** allowed to overwrite or bypass the numeric grounding gate.
+
+### 5.3 Strict Two-Track Numeric Extraction Gate & Gold Set
+
+Every load-bearing historical number entering a solver (`evidence/inputs.json`) must pass a dedicated extraction gate:
+
+```json
+{
+  "name": "scale_height_H",
+  "raw_string": "7.87 km",
+  "normalized_value": 7870.0,
+  "unit": "m",
+  "source_type": "assumed",
+  "physical_page": 6,
+  "printed_page": "5",
+  "bbox": [120, 410, 380, 442],
+  "coord_system": "pdf_points_top_left",
+  "crop_path": "source/crops/p006_eq9.png",
+  "crop_sha256": "...",
+  "ocr_span_match": true,
+  "verifier_engine": "vlm_crop_check",
+  "confidence": 0.99,
+  "adjudicated_by": "automated_dual_agree"
+}
+```
+
+- Keep `measured`, `assumed`, `fitted`, and `solver_derived` quantities strictly distinct; computed values cite run artifacts, never fictitious historical pages.
+- **Vintage plot digitization:** First-pass chart-to-table (DePlot-style) + mandatory **human-calibrated WebPlotDigitizer** for load-bearing curves used as CFD/PDE baseline targets, with digitization uncertainty recorded inside the acceptance band.
+- **Calibration Gold Set (Phase 2 milestone):** Build a small, independently hand-labeled benchmark of **~200 typewriter-era table cells + ~30 digitized vintage curves** from our own 1950–1980 pages, scored on **numeric exact-match rate** plus TEDS / CDM / CER (following olmOCR-Bench & OmniDocBench).
+
+---
+
+## 6. Multi-Provider AI Token & Model Routing
+
+The system is intentionally **multi-provider and gateway-agnostic** — supporting commercial and donated API tokens across multiple AI providers (Claude, GLM, OpenAI, Google, etc.) alongside local/institutional OpenAI-compatible gateways (such as Vulcan's **Aleph** or self-hosted vLLM).
+
+- **Repo-side routing table (`config/models.yaml`, non-secret)** maps abstract stage roles to ordered provider/model fallback lists, while Zone 1 `secrets/` supplies the site's available keys:
+  - `scout` (Loop 1 bulk triage): low-cost / local hosted models (e.g., Aleph Qwen/OSS models) — keeps 96k-doc scanning effectively zero-cost.
+  - `planner` & `writer` (Questions, Deep Read, `card.md`, `report.md`): frontier reasoning models.
+  - `builder` (Solver implementation & cluster debugging): strong coding models (e.g., Claude / GLM / Codex-tier APIs — subject to unattended ToS verification).
+  - `reviewer` & `second_solver` (R1–R7, independent 2nd solve): **hard-coded shell enforces `reviewer.family != author.family`** before dispatching any call.
+- **Operational resilience:** Rate-aware exponential backoff and cold-start handling (critical for scale-to-zero gateways like Aleph, which carries no SLA); hard per-paper token/dollar caps (exhaustion pauses cleanly rather than silently downgrading model quality).
+- **Provenance & Data-Label Routing:** Every transition records `{provider, model_id, prompt_hash, tokens_in, tokens_out}` in `state.json` and `env.json`. Any document tagged `sensitivity: review-required` from `p=1` cover inspection is **blocked from leaving the local/institutional inference boundary** until cleared by a human.
+
+---
+
+## 7. GitHub as Coordinator, Client/Server Plugins & Multi-Cluster Operations
+
+### 7.1 Pull-Based Coordinator Architecture (Git as LaunchPad)
+
+Modeled on FireWorks' pull architecture (with Git replacing MongoDB) and Concourse's pool/janitor separation, GitHub serves as the single shared state store while every site runs independent outbound workers:
+
+- **One-writer-per-file invariant** (eliminates merge conflicts on shared logs):
+
+| Repo Path | Sole Authorized Writer |
+|---|---|
+| `sites/<site>.yaml` | Human PR (non-secret site profile) |
+| `sites/<site>.status.json` | That site's heartbeat tick only |
+| `seed/<year>.json`, `seed/<year>.rejects.jsonl` | Site holding that year's seeder lease |
+| `papers/<year>/<doc_id>/**` | Site holding that paper's active UUID `lease_token` |
+| `site/` generated outputs & badges | Read-only GitHub Actions only |
+
+- **Canonical repository layout** (year-sharded so every directory stays well under GitHub's ~3,000-entry limit; fixed paths so `github.io` URLs never break; portable `jobs/` folder instead of Slurm-only `slurm/`):
+
+```text
+research-revisited/
+├── MASTER_PLAN.md                  # This unified plan
+├── QUESTIONS.md                    # Open decisions, trade-offs & suggestions
+├── config/models.yaml              # Provider-agnostic stage routing (non-secret)
+├── schemas/                        # JSON Schemas for state.json, env.json, inputs.json, site.yaml
+├── sites/
+│   ├── <site>.yaml                 # Public site profile (tick spacing, capacity, adapters)
+│   └── <site>.status.json          # Heartbeat: last_tick, active leases, free capacity
+├── seed/
+│   ├── <year>.json                 # Year-level seeder lease & cursor
+│   └── <year>.rejects.jsonl        # Rejected doc_ids + reason codes
+├── papers/<year>/<doc_id>/
+│   ├── state.json                  # status, stage, kind, owner, lease_token, lease_until, card_sha256, attempts, history[]
+│   ├── seed.md                     # Loop 1 selection rationale & verbatim quotes
+│   ├── intake.md                   # OpenAlex context, p=1 rights check, doc-service metadata
+│   ├── card.md                     # Hash-locked pre-registered problem card
+│   ├── tangent.md                  # Optional side-channel creative ideas for future Intake
+│   ├── source/                     # pointer.json (sha256, index version) + crops/*.png (NO raw multi-MB PDFs)
+│   ├── evidence/                   # inputs.json (verbatim-span grounded numbers), claims.json, digitized CSVs
+│   ├── sim/                        # Solver code + known-answer unit tests
+│   ├── jobs/                       # Scheduler scripts + verbatim logs (all attempts, failures retained)
+│   ├── results/                    # Compact CSVs, PNGs, RESULTS.md (+ pointers for artifacts >50 MiB)
+│   ├── review/                     # R2–R7 review outputs + independent 2nd-solve artifacts
+│   ├── report.md                   # Templated final report
+│   └── env.json                    # Provenance: site, module versions/digests, models, commits, job IDs
+├── templates/                      # AEROSPACE, COMPUTE, lightweight templates, check_paper.py
+├── site/                           # MyST / Jupyter Book 2 source for github.io
+└── .github/workflows/              # ci-gate.yml, pool-boy-janitor.yml, pages.yml
+```
+
+### 7.2 Atomic Claim-by-Push Leases & Split-Brain Protection
+
+- **`state.json` lifecycle:** `candidate` → `claimed` → `working` → `needs-human` | `finished` (with side exits `blocked` and `abandoned`).
+- **Claim:** Set `owner`, a fresh UUIDv4 **`lease_token`**, and `lease_until = now + 2 × tick_spacing`, commit, and execute a fast-forward `git push` (never `--force`). If rejected, fetch and reset cleanly (`git fetch && git reset --hard origin/main` — never `git stash`, avoiding stash-loss bugs), then pick another candidate. Always **re-read `state.json` after push** to confirm `lease_token` matches.
+- **Renew / Steal / Orphan:** Every site tick renews `lease_until` on its active papers. Another site may steal a paper only after `now > lease_until + tick_spacing`. Before pushing any stage commit, a worker checks that `origin/main` still carries its `lease_token`; if stolen, it aborts without pushing and saves local artifacts to Zone 1 `<workspace>/orphans/`.
+- **Cluster pinning vs. cross-cluster verification:** A paper stays pinned to one site from Build through Run (since job IDs and scratch outputs are site-local), **except Stage 8 (`verify`)**, which any other site can claim and run purely from the committed repo bundle.
+- **Important warning on fork mirroring:** The existing `.github/workflows/mirror-to-upstream.yml` mirrors a personal fork's `main` to upstream `main`. Multi-site atomic claim-by-push requires a **single canonical coordination remote/branch** — operational leases must not split across fork + upstream simultaneously (see [`QUESTIONS.md` #1](./QUESTIONS.md#tier-1--blocking-decisions-settle-before-phase-01-code)).
+
+### 7.3 Site Heartbeat (Self-Chaining Ticks & Non-Slurm Timers)
+
+- On Slurm clusters where `cron` and `scrontab` are disabled, each site runs a tiny **self-chaining tick job** (`tick.sh`: 1 CPU, ~5–10 min, light QOS, site admin approval flagged in `sites/<site>.yaml`):
+  1. Dedupe check: if another tick job for this site is already pending/running, exit cleanly.
+  2. **Queue the next tick FIRST** (`sbatch --begin=now+<spacing> tick.sh`, e.g., 1 h on small dedicated clusters, 6–12 h on busy national clusters) so crashes never break the chain.
+  3. Clean sync (`git fetch && git reset --hard origin/main`).
+  4. Update `sites/<site>.status.json` (`last_tick`, free capacity, active leases).
+  5. Renew active leases → poll `sacct` on site-owned jobs → run finish/validation on completed runs (DataLad pattern) → claim up to capacity (prioritizing `verify`, then `candidate`) → submit separate bounded worker/solver jobs → push with bounded random backoff (max 5 attempts; next tick retries on transient failure).
+- On cloud VMs or workstations, standard `cron` or `systemd` timers drive the exact same worker script.
+
+### 7.4 GitHub Actions Ecosystem, Plugins & Scale Fallbacks
+
+- **Adopt (strictly repo-side, read-only / safe-outputs):**
+  1. **CI Physics & Bundle Gate (`ci-gate.yml`):** Validates file size (<50 MiB), PII/secret hygiene, JSON schemas (`state.json`, `env.json`, `inputs.json`), immutable physics-gate JSON pass, `templates/check_paper.py`, and claim-to-locator integrity.
+  2. **"Pool Boy" Janitor (`pool-boy-janitor.yml` — `gh-aw` GA candidate):** Scheduled read-only workflow that detects expired leases and silent sites (>2× tick spacing) and opens GitHub Issues via scoped `safe-outputs`. **Never** mutates leases itself.
+  3. **Public Presentation Site (`pages.yml`):** Builds **MyST / Jupyter Book 2** (`github.io`) on push to `main` — front-page counts, per-paper pages with side-by-side figures and provenance, outcome feeds (Discrepancies strictly filtered to post-human-gate approvals), and live site board from `sites/*.status.json`.
+- **Explicitly reject:** **Never** attach self-hosted GitHub Actions runners on shared/national HPC clusters to a public repository.
+- **Ready scale & network fallbacks:**
+  - *Push contention (>~3 pushes/min across many sites):* Switch from main-branch pushes to **DataLad-style per-job branches + octopus merge**.
+  - *Air-gapped national HPC compute nodes (no outbound internet):* Keep Git strictly out of compute jobs (Section 4.2) and pair with either a permitted login-node push-relay or an **Academy / Globus Compute** outbound endpoint adapter.
+
+---
+
+## 8. Solver Stack, Hardware Constraints & Physics Verification
+
+### 8.1 Verified Solver Ladder & Reusable HPC Tooling
+
+Always start with the smallest adequate solver before escalating to heavy 3D CFD/FEA:
+
+1. **Tier 1 — Analytic / ODE / Eigenvalue / Spectral / Quadrature:** Python (`scipy-stack`, NumPy 2.x — note `np.trapezoid` replaced `np.trapz`), proven on Lessen (1950) and Pekeris (1951).
+2. **Tier 2 — Verified CVMFS CFD & Meshing:** `su2/8.4.0`, `openfoam/v2406`, `gmsh/4.13.1`, `paraview/5.13.1` (always discovered at runtime via `module spider` and pinned in `env.json`; note `scipy-stack/2026b` requires `StdEnv/2026`, not `StdEnv/2023`).
+3. **Tier 3 — Structural FEA & Specialized Codes:** CVMFS lacks native `FEniCS`, `CalculiX`, and `Elmer`. Use pure Python FEM (`scikit-fem`) for 1D/2D cases and pinned **Apptainer `.sif` digests** (FEniCSx / CalculiX) for 3D structural cases (e.g., Skylab modal synthesis).
+4. **Reusable MCP / Skill Tooling (Phase 1–2 evaluation):** Leverage open-source HPC wrappers instead of reinventing plumbing — **IOWarp CLIO Kit** (`clio-kit`: Slurm, Lmod, HDF5, ParaView MCP servers), **Purdue `rcac-mcp`** (SSH-tunneled Slurm/quota MCP for remote supervision), and **KalarisLabs `hpc-slurm`** (`make_sbatch.py` / `parse_sacct.py` failure & OOM diagnostics).
+5. **Constrained templates:** Agents fill structured parameters into reviewed job templates (`MPLCONFIGDIR` under `$SLURM_TMPDIR`, no `--partition` on Lua auto-routed clusters) — never freehand scheduler directives.
+
+### 8.2 Hardware Reality (FP64 vs. GPU)
+
+L40S GPUs deliver weak double-precision throughput (**1/64 FP64:FP32**, ~1.4 TFLOPS, no NVLink). Route stiff PDEs, eigenvalue problems, and FP64-sensitive CFD/FEA solves to **CPU nodes**; reserve GPUs for VLM/layout grounding, ML-native surrogates, or explicitly FP32-safe workloads.
+
+### 8.3 Five Immutable Programmatic Physics Gates
+
+Computed by plain code on raw solver outputs *before* R5/R6 LLM reviewers run:
+
+1. **Solver code verification:** Known-answer textbook test (e.g., Poiseuille Orr–Sommerfeld) or Method of Manufactured Solutions (MMS), verified once per reusable solver template.
+2. **Pre-frozen baseline comparison:** Compare solver output against the locked target in `card.md` within the combined uncertainty band (historical precision + digitization error + numerical uncertainty). Unexplained misses block extensions; confirmed scan/formula discrepancies are preserved verbatim and **never** tuned away.
+3. **Model-appropriate convergence:**
+   - PDE meshes: **≥3 systematically refined grid levels** for an observed-order Grid Convergence Index (GCI), reporting refinement ratios, asymptotic range, and oscillation. Two levels demonstrate sensitivity only and are permitted only when pre-registered in `card.md` with formal order explicitly labeled as *assumed*.
+   - Analytic identities, spectra, time integrations, stochastic runs: exact algebraic residuals, two-grid spurious-mode filters, step-size refinement, or multi-seed variance as appropriate.
+4. **Conservation / invariant / physical sanity check:** Mass/energy/momentum balance, symmetry, boundary-condition residuals, or independent literature analogue.
+5. **Artifact completeness & provenance:** Inputs, code revision, `env.json` (exact modules/digests, models, commits, job IDs), verbatim logs including every failed attempt, and `sha256` checksums.
+
+### 8.4 Regression Fixtures (Must Preserve Actual Limitations)
+
+- **Lessen (1950), `NTRS-19930092040`:** Recovered the missing lower branch of the neutral stability curve via Chebyshev collocation, but its Fig. 3 comparison was **topological only** (tables did not survive OCR). Regression replays must preserve this qualitative scope and must **not** silently upgrade it to a numeric baseline pass.
+- **Pekeris (1951), `NTRS-19930082992`:** Identified an internal arithmetic inconsistency in printed Eq. (9) and bracketed US76 breakdown at 35–90 km. Regression replays must preserve the discrepancy and its scan evidence rather than tuning parameters to match the printed number.
+
+---
+
+## 9. Phased Pilot-to-Scale Roadmap & Acceptance Tests
+
+Scale only when each phase clears its fail-closed acceptance tests. Shortlist volume alone is never a reason to scale.
+
+### Phase 0 — Corpus Index, Schemas & Workspace Skeleton
+- **Deliverables:** Read-only `corpus_index.v1.jsonl` reconciling all 96,321 manifest rows (surfacing the 44 corrupt PDFs, 55 ≥3-failure docs, legacy `ocr_run.py` unanchored docs, and `unknown` truncation); JSON Schemas under `schemas/`; `config/models.yaml`; Zone 1/Zone 2 `bin/bootstrap-workspace.sh`; `ci-gate.yml` + extended `templates/check_paper.py`.
+- **Acceptance test:** CI gate rejects synthetic malformed `state.json`, >50 MiB file, secret/path pattern, and missing `env.json` fields.
+
+### Phase 1 — Input-Contract Negative Controls & Regression Harness (Single Site)
+- **Deliverables:** Test harness over the 10 curated multi-tier fixtures (`examples/`) + Lessen & Pekeris fixtures.
+- **Acceptance tests:**
+  1. Reject an unanchored numeric citation on `NTRS-19930092073` (0 page markers), a synthetic `<!-- p=N OCR failed -->` page, and a wrong-unit input; distinguish `missing`, `partial`, and `unknown` coverage cleanly.
+  2. Replay Lessen and Pekeris preserving their exact documented limitations.
+  3. **Fail-closed physics controls:** Inject a wrong BC and a non-converged grid run; programmatic gates must reject both even when the job exits 0.
+
+### Phase 2 — Loop 1 Audit, Gold Set & 5–10 Paper Supervised Pilot
+- **Deliverables:**
+  - Run Loop 1 two-channel Scout on 1950–1959 first, then 1950–1980. Perform manual stratified audit of **50 accepted + 50 rejected + 50 neither-channel** docs; verify **both channels yield 1950–1959 papers**.
+  - Hand-label the **~200-cell + ~30-curve gold set** and publish numeric exact-match + TEDS/CDM/CER calibration.
+  - Complete **5–10 new papers** end-to-end under human supervision: start the positive physics path on a cleanly anchored numeric benchmark (e.g., Hansen radiative transfer `NTRS-19680027714`), unblock `NTRS-19930092073` via explicit physical-page alignment, and cover every solver tier (SciPy → SU2/Gmsh e.g. `NTRS-19760012994` → OpenFOAM e.g. `NTRS-19650003953` → Apptainer/Python FEM e.g. `NTRS-19720017272`).
+  - Validate the **ephemeral RAGFlow `DocumentService`** backend on ≥1 long Contractor Report (>100 pp).
+- **Acceptance tests:** An independent second worker replays a held-out comparison purely from the committed repo bundle; R2–R6 disagreement rates and cost-per-defensible-claim metrics are logged; human review lead explicitly decides whether to enter Phase 3.
+
+### Phase 3 — Multi-Site Federation, Janitor & Public `github.io` Site
+- **Deliverables:** Onboard ≥2 sites (e.g., Vulcan + Eureka + a non-Slurm workstation/cloud site) with self-chaining ticks / timers; enable read-only **Pool Boy** janitor (`gh-aw` candidate) and **MyST / Jupyter Book 2 `github.io`** site; enable tiered auto-publish for `[Re]`, `[¬Re]`, and `Assessment record` while keeping strict human PR gates on `Completion`, `Discrepancy`, and `Exploration`.
+- **Acceptance tests:** Simultaneous two-worker claim-race test confirms atomic loser backoff and zero state corruption; simulated expired-lease steal + orphaned worker abort into Zone 1 `orphans/`; chain-break alarm issue fires cleanly.
+
+### Phase 4 — Scale-Out, Archival & Future Corpus Expansion (Post-Pilot Only)
+- **Deliverables:** Publish the OCR corpus + reviewed bundles to Hugging Face; mint Zenodo DOIs for human-approved papers; publish the first periodic meta-science **Digest** (and target ReScience C / NeurIPS MLRC / domain venues).
+- **Deferred triggers:** Enable DataLad per-job branches only if push rate exceeds ~3 pushes/min; onboard air-gapped national clusters via push-relay or Academy/Globus Compute; evaluate post-1980 NTRS or DOE OSTI (`harvest_osti.py`) / NIST / DTIC harvests only after Phase 3 economics justify expansion.
+
+---
+
+## 10. Planned Sub-Plan Breakdown
+
+This master plan is designed to be broken into six focused implementation sub-plans once the Tier 1 questions in [`QUESTIONS.md`](./QUESTIONS.md) are resolved:
+
+| Sub-Plan | Source Sections | Primary Deliverables |
+|---|---|---|
+| `01-corpus-index-and-qc` | §2 | `corpus_index.v1.jsonl` generator, OCR caveat taxonomy, repair-request protocol, NTRS on-demand fetcher |
+| `02-loop1-scout` | §4.1 | `scan1_filter.py`, two-channel regex + LLM rubric, `seed/<year>.*` schemas, R1 stratified audit harness |
+| `03-grounding-and-ragflow` | §5 | `DocumentService` interface, Docling/PP-StructureV3 cropper, ephemeral RAGFlow adapter, `inputs.json` gate, 200-cell/30-curve gold set |
+| `04-loop2-worker-and-solvers` | §4.2, §4.3, §6, §8 | Hard-coded worker shell, `config/models.yaml`, R2–R7 review runners, CVMFS/Apptainer solver templates, 5 physics gates |
+| `05-github-coordinator-and-sites` | §3, §7 | Zone 1/2 bootstrapper, `sites/<site>.yaml`, atomic `lease_token` git client, self-chaining tick & air-gapped fallback adapters |
+| `06-verification-templates-and-pages` | §1.3, §7.4, §9 | Extended `templates/` + `check_paper.py`, `ci-gate.yml`, `pool-boy-janitor.yml`, MyST `github.io` site, Phase 1–3 test suite |
