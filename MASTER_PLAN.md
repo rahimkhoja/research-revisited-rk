@@ -765,3 +765,99 @@ vocabulary (`Confirmed` / `Refined-Discrepancy` / `Extended` / `Unverifiable`) d
 carries no accusatory register. Most of these authors are dead and cannot respond; the
 `Refined-Discrepancy` path must stay strictly human-gated (§11.8) for that reason as much as
 for correctness. Where an author is living, route to a human regardless of verdict.
+
+### 11.14 Revalidation defined; laptop container dropped — decided, amends §8.1, §11.10
+
+**Decided:** no laptop/Docker container requirement. The lowest solver tier is not required to
+run off-cluster. Revalidation means: **the job scripts produced on cluster A are re-run
+unchanged on cluster B, and the results must match within tolerance.** It is called the
+*revalidation step*, never peer review.
+
+Two consequences to record honestly rather than discover later:
+
+1. **This effectively forecloses ReScience C.** Their two assigned reviewers must reproduce the
+   result themselves, and they have no DRAC allocation. Without an off-cluster path a
+   submission is likely to be rejected on reproducibility grounds, however good the science.
+   ReScience C therefore drops from "hand-pick 1–2/year" to **opportunistic at best**. Reopening
+   it later means building the container; that door is closed, not locked.
+2. **Two DRAC clusters sharing one CVMFS stack is a weaker test than it appears.** It does
+   genuinely catch: hard-coded paths, non-determinism in the solver or in thread/rank ordering,
+   unpinned module versions, scratch-layout assumptions, and uninitialised-memory bugs that
+   happen to be benign on one machine. It does **not** test stack independence — the same
+   compiler, MPI and library builds come down from CVMFS at both sites, so a bug in the stack
+   itself reproduces perfectly and silently.
+
+   **Recommendation (cheap, large payoff):** vary exactly one axis between A and B — different
+   CPU architecture, or a different compiler/MPI toolchain for the same solver version. One
+   varied axis turns "the script is portable" into "the result is not an artifact of this
+   build". Record the varied axis in `env.json` so the report can state precisely what the
+   revalidation did and did not establish.
+
+**Report wording:** "Independently re-run on <site A> and <site B> (job IDs …, CVMFS stack …,
+varied axis: …). Internal replication, not external peer review." That claim is accurate, is
+more than most published computational work carries, and does not overstate.
+
+### 11.15 Paper directory contract and the report template — amends §3.1, §7.1, sub-plan `06`
+
+**Directory contents at completion** (Zone 1, working): source PDF, source OCR Markdown,
+`source.json` (NASA provenance — see below), `README.md` (the seeder's reasoning and the
+review of it), job and `sbatch` scripts *including the module loads*, extracted tables, test
+definitions and results, `results/`, `evidence/`, `record.json`, and the templated report.
+
+**What is published (Zone 2, public):** everything except the PDF directory, which is
+`.gitignore`d. The OCR Markdown is small and goes in git. The CI gate in sub-plan `06` must
+**fail closed on an accidentally committed PDF or any large binary** — a `.gitignore` alone is
+not a control, because one `git add -f` or a mis-scoped `git add -A` defeats it.
+
+**`source.json` per paper** — the NASA provenance file, validated like any other artifact:
+
+| Field | Purpose |
+|---|---|
+| `ntrs_id`, `citation_url` | `ntrs.nasa.gov/citations/<id>` — the publisher-sanctioned pointer (§11.5) |
+| `download_url` | `ntrs.nasa.gov/api/citations/<id>/downloads/<id>.pdf` |
+| `sha256`, `bytes`, `page_count` | Proves the reviewer holds the bytes we processed |
+| `retrieved_at` | When we fetched it |
+| `attribution` | "Data provided by NASA Scientific and Technical Information Program" |
+| `rights_note` | Cover-page markings parsed in §4.1, incl. declassification status |
+
+`check_paper.py` resolves `citation_url` and verifies `sha256` against the local PDF before a
+report is eligible to publish. A dead or mismatched source link fails the gate.
+
+**GitHub Pages carries the reports**, generated from `record.json` (§11.10), with the rejects
+published alongside so the denominator stays visible.
+
+#### Report template — a caution and a different shape
+
+The stated intent is "a massive template with every possible part in it", a prompt per section,
+and possibly an MCP that adds and removes sections. The first and third parts of that are
+risky in a specific way, and the risk is the same one §1.2 and §11.8 exist to prevent:
+
+- **A template containing every possible section invites a model to fill sections that do not
+  apply.** A `Discrepancy` heading sitting in the skeleton is a standing invitation to produce
+  a discrepancy. This is the most reliable way to generate confident, well-formatted,
+  unsupported prose.
+- **An MCP that lets the model add or remove sections hands section selection to the model.**
+  A model that can add a `Discrepancy` section can decide it has a discrepancy — which is
+  exactly the judgment the physics gates and R6 are supposed to own.
+
+**Recommended shape instead — conditional assembly, selected by code:**
+
+1. A **small required core** every report has: source and provenance, the pre-registered card,
+   method, what was run where, results, verdict, limitations.
+2. A **library of optional sections**, each with a machine-checkable precondition evaluated
+   from `record.json` / `claims.json` / `gates.json` — not from a model's opinion. E.g. the
+   grid-convergence section renders only when ≥3 refinement levels exist; the discrepancy
+   section only when a claim carries verdict `Refined-Discrepancy` *and* the physics gates
+   passed; the digitization section only when a figure-derived value is actually cited.
+3. **A prompt per section is a good idea** — keep that. Each section's prompt sees only its own
+   inputs, which also preserves the split-phase isolation in §4.2.1.
+4. Section selection is therefore **deterministic and auditable**: the same record always yields
+   the same section set, and the renderer can explain why each section is present or absent.
+
+If an MCP is wanted, scope it to *rendering* — give the model a tool that reports which
+sections the record has made eligible, and lets it draft within them. Never a tool that
+changes eligibility.
+
+This keeps the one rule that matters from §11.10: **no number appears in prose unless it is a
+template substitution with a pointer into `evidence/`.** A freely-editable section list breaks
+that guarantee at the structural level, before any number is even written.
