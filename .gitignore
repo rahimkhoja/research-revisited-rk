@@ -17,3 +17,4 @@ slurm-*.out
 # Local scratch
 scratch/
 tmp/
+.aleph.env

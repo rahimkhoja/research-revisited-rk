@@ -46,15 +46,20 @@ def scrub(text: str) -> str:
     return REDACT.sub("[REDACTED]", text)
 
 
-def request(url: str, key: str, payload: dict | None = None, timeout: int = 120):
+def request(url: str, key: str, payload: dict | None = None, timeout: int = 120,
+            anthropic: bool = False):
     """One HTTP call. Returns (status, parsed_or_text, elapsed_seconds)."""
     data = json.dumps(payload).encode() if payload is not None else None
     req = urllib.request.Request(url, data=data, method="POST" if data else "GET")
     req.add_header("Authorization", f"Bearer {key}")
     req.add_header("Content-Type", "application/json")
     # Anthropic-compatible surfaces often want these too; harmless on OpenAI-style.
-    req.add_header("x-api-key", key)
-    req.add_header("anthropic-version", "2023-06-01")
+    # Only send Anthropic headers when actually using that surface: with
+    # anthropic-version set, /v1/models returns the Anthropic-format list
+    # (type="model", no `availability`), which breaks readiness filtering.
+    if anthropic:
+        req.add_header("x-api-key", key)
+        req.add_header("anthropic-version", "2023-06-01")
 
     start = time.monotonic()
     try:
@@ -72,13 +77,22 @@ def request(url: str, key: str, payload: dict | None = None, timeout: int = 120)
         return 0, f"{type(e).__name__}: {scrub(str(e))}", time.monotonic() - start
 
 
-def list_models(base: str, key: str) -> list[str]:
-    status, body, _ = request(f"{base}/models", key)
+def list_models(base: str, key: str, all_models: bool = False,
+                ready_only: bool = True) -> list[str]:
+    """Always enumerate with ?all=true: the plain list omits `availability`
+    and `type`, so readiness cannot be checked without it. Filter afterwards."""
+    status, body, _ = request(f"{base}/models?all=true", key)
     if status != 200 or not isinstance(body, dict):
         print(f"  ! /models returned {status}: {str(body)[:300]}", file=sys.stderr)
         return []
-    ids = [m.get("id") for m in body.get("data", []) if isinstance(m, dict) and m.get("id")]
-    return sorted(ids)
+    rows = [m for m in body.get("data", []) if isinstance(m, dict) and m.get("id")]
+    if not all_models:
+        rows = [m for m in rows if m.get("type") == "chat"]
+    if ready_only:
+        # availability: ready | sleeping | starting | unavailable | unknown.
+        # Waking a sleeping model costs a GPU slot others may need.
+        rows = [m for m in rows if m.get("availability") == "ready"]
+    return sorted(m["id"] for m in rows)
 
 
 def probe_chat(base: str, key: str, model: str, max_tokens: int) -> dict:
@@ -91,6 +105,10 @@ def probe_chat(base: str, key: str, model: str, max_tokens: int) -> dict:
             "messages": [{"role": "user", "content": PROBE_PROMPT}],
             "max_tokens": max_tokens,
             "temperature": 0,
+            # Aleph reasoning models default to effort=high and the output budget
+            # covers the thinking; without this a probe spends it all reasoning
+            # and returns an empty 200. Unlisted params are passed through.
+            "reasoning_effort": "none",
         },
     )
     out: dict = {"model": model, "surface": "openai", "status": status,
@@ -107,9 +125,12 @@ def probe_chat(base: str, key: str, model: str, max_tokens: int) -> dict:
 
     usage = body.get("usage") or {}
     completion = usage.get("completion_tokens")
+    finish = (body["choices"][0] or {}).get("finish_reason")
     out.update(
         reply=text.strip()[:120],
         correct=PROBE_EXPECT in text.replace(",", ""),
+        # A 200 with finish_reason=length is an incomplete answer, not a wrong one.
+        truncated=(finish == "length"),
         prompt_tokens=usage.get("prompt_tokens"),
         completion_tokens=completion,
         served_by=body.get("model"),           # may differ from requested — worth knowing
@@ -126,11 +147,12 @@ def probe_anthropic(base: str, key: str, model: str, max_tokens: int) -> dict:
     status, body, elapsed = request(
         f"{root}/v1/messages",
         key,
-        {
+        payload={
             "model": model,
             "max_tokens": max_tokens,
             "messages": [{"role": "user", "content": PROBE_PROMPT}],
         },
+        anthropic=True,
     )
     out: dict = {"model": model, "surface": "anthropic", "status": status,
                  "latency_s": round(elapsed, 2)}
@@ -151,7 +173,11 @@ def main() -> int:
     ap.add_argument("--base-url", default=os.environ.get("ALEPH_BASE_URL", DEFAULT_BASE))
     ap.add_argument("--models", nargs="*", help="Probe only these (default: all served)")
     ap.add_argument("--limit", type=int, default=0, help="Probe at most N models")
-    ap.add_argument("--max-tokens", type=int, default=32)
+    ap.add_argument("--max-tokens", type=int, default=256)
+    ap.add_argument("--all", action="store_true",
+                    help="Include non-chat models (?all=true)")
+    ap.add_argument("--include-sleeping", action="store_true",
+                    help="Also probe scaled-to-zero models (wakes them — costs a GPU slot)")
     ap.add_argument("--anthropic", action="store_true",
                     help="Also probe the Anthropic-compatible /v1/messages path")
     ap.add_argument("--out", default="aleph_probe_report.json")
@@ -167,7 +193,8 @@ def main() -> int:
     base = args.base_url.rstrip("/")
     print(f"Gateway: {base}")
 
-    served = list_models(base, key)
+    served = list_models(base, key, all_models=args.all,
+                         ready_only=not args.include_sleeping)
     print(f"Models served: {len(served)}")
     if not served and not args.models:
         print("Could not enumerate models and none were named with --models.", file=sys.stderr)
@@ -186,7 +213,12 @@ def main() -> int:
         r = probe_chat(base, key, model, args.max_tokens)
         results.append(r)
         if r["status"] == 200:
-            mark = "ok" if r.get("correct") else "WRONG ANSWER"
+            if r.get("correct"):
+                mark = "ok"
+            elif r.get("truncated"):
+                mark = "TRUNCATED (budget spent, likely thinking)"
+            else:
+                mark = "WRONG ANSWER"
             tps = f", {r['tokens_per_s']} tok/s" if r.get("tokens_per_s") else ""
             print(f"{mark} in {r['latency_s']}s{tps}")
             if r.get("served_by") and r["served_by"] != model:
