@@ -455,3 +455,256 @@ This master plan is designed to be broken into six focused implementation sub-pl
 | `04-loop2-worker-and-solvers` | §4.2, §4.3, §6, §8 | Hard-coded worker shell, `config/models.yaml`, R2–R7 review runners, CVMFS/Apptainer solver templates, 5 physics gates |
 | `05-github-coordinator-and-sites` | §3, §7 | Zone 1/2 bootstrapper, `sites/<site>.yaml`, atomic `lease_token` git client, self-chaining tick & air-gapped fallback adapters |
 | `06-verification-templates-and-pages` | §1.3, §7.4, §9 | Extended `templates/` + `check_paper.py`, `ci-gate.yml`, `pool-boy-janitor.yml`, MyST `github.io` site, Phase 1–3 test suite |
+
+---
+
+## 11. Under Discussion (Dec 30–31 2026)
+
+Decisions reached in design discussion but not yet folded into the sections above. Each
+names the section it will amend. Where an item contradicts §1–§10, **the section above is
+still authoritative until this item is merged into it.** Supporting evidence lives in
+`research/DOCUMENT_PARSING_EVIDENCE.md`, `research/COORDINATION_DECISION.md`,
+`research/STAGE_SPEC.md` and `research/PUBLICATION_AND_TEMPLATING.md`.
+
+### 11.1 Data tables are missing from the OCR — amends §2.2, §4.1, §5.3
+
+**The most consequential finding of the review.** A bounded check of all 13 pilot examples
+in `references/example-using-agenticai/naca-papers/` found that the OCR text quality is
+excellent — clean prose, correct inline LaTeX, intact headings and references — but the
+**printed data tables are largely absent from the Markdown.**
+
+- Only 3 of 13 files contain any Markdown table rows at all; only 1 contains a substantial
+  amount of numeric tabular data.
+- `NTRS-19930092040` (Lessen 1950) cites "table I" and "table II" in its prose — those
+  tables hold the eigenvalue results — and the PDF has a `TABLE` heading on its final page
+  (p. 9 of 9). The Markdown has **zero table rows, no `TABLE` heading, and ends at the
+  references.** The back matter did not survive OCR.
+- Several other files reference tables in prose that do not exist in their Markdown
+  (`NTRS-19930092073`: 5 references, 0 rows; `NTRS-19930092114`: 3 references, 0 rows).
+
+Consequences, each of which changes a plan assumption:
+
+1. **This, not retrieval, is the real justification for the geometry track in §5.** Baseline
+   targets in NACA reports are printed in back-matter tables. If those tables are not
+   extracted, there is frequently nothing to pre-register a target *from*.
+2. **It explains the Lessen regression fixture.** §8.4 records that the Lessen pilot
+   compared Fig. 3 topology only, not numeric values. That was not a weaker check chosen
+   for convenience — the numbers were not in the OCR to compare against.
+3. **Channel B in §4.1 will under-select.** A filter seeking "table-dense analytic work"
+   cannot see tables that are missing from the text it filters. Channel B must key on prose
+   cues ("see table II", "computed values", "tabulated below") rather than table density,
+   until table extraction is in place.
+4. **Add to the Phase 1 acceptance tests:** for a paper whose prose cites a table, assert
+   that the table exists in the extracted artifacts, and fail closed if not.
+
+### 11.2 Drop Docling; use PP-StructureV3 or MinerU — amends §5.2, §5.3, sub-plan `03`
+
+`DESIGN_HISTORY.md` §4 and sub-plan `03` present Docling and PP-StructureV3 as
+interchangeable. On OmniDocBench they are not: Docling 2.14.0 scores **0.589** overall edit
+distance against PP-StructureV3 **0.145** and MinerU **0.133** (lower is better) — roughly
+4× worse. Drop Docling from the recommendation.
+
+PP-StructureV3 additionally ships element-specific models directly relevant here:
+**PP-TableMagic** (tables — see §11.1), **PP-FormulaNet_plus** (formulas),
+**PP-Chart2Table** (charts, a purpose-built alternative to prose VLM description for the
+plot-digitization problem in `DESIGN_HISTORY.md` §4), and a seal/stamp model that may
+assist the `p=1` classification-marking parse in §4.1.
+
+Caveat preserved: **DeepDoc has no public benchmark result** on OmniDocBench, olmOCR-Bench
+or comparable leaderboards that this review could locate, so RAGFlow's parsing accuracy
+remains unevidenced while PP-StructureV3's is measured. Also note the field has moved
+quickly (OmniDocBench v1.6 with a hard subset; MinerU2.5-Pro, PaddleOCR-VL-1.8, Dolphin-v2,
+Infinity-Parser2), so **re-benchmark before building** and treat the 200-cell/30-curve gold
+set in §5.3 as an early deliverable rather than a late one.
+
+### 11.3 RAGFlow's role: finder, not authority — refines §5.1
+
+Corpus evidence justifies retrieval for part of the corpus: `research/CORPUS_AUDIT_1950_1980.md`
+measures **19.03% of documents at 101–500 pages and 1.20% over 500** — about **19,500 files**
+— with p90 = 174, p95 = 261 and a maximum of 3,580 pages. Those do not fit in context. The
+median document (35 pages) does, and 61.39% are under 50 pages.
+
+RAGFlow is also stronger on figures than §5.1 credits: since 0.19.0 it supports a
+configurable `image2text` multimodal model selectable as a PDF parser alongside DeepDoc,
+extracts and indexes embedded figures separately as retrievable objects, and emits tables
+with cropped images. Its extraction prompt is appropriately conservative (apply structure
+strictly from image layout; do not create a table unless one exists in the image).
+
+The chunk-level vs. cell-level citation limitation in §5.1 **still stands and is unaffected
+by this** — better figure *reading* is not cell-level *provenance*. Settled role:
+
+> RAGFlow (or any retriever) locates the relevant pages. GLM-OCR Markdown remains the text
+> authority. Every number entering a report is re-verified verbatim against the OCR text of
+> that specific physical page by deterministic code. RAGFlow is never the proof.
+
+### 11.4 VLM-read figure values are hypotheses — amends §5.3
+
+VLM chart reading measurably works (NVIDIA's RAG blueprint reports a chart-value question
+going from 38% answered at accuracy 0.0 to 64% at accuracy 1.0 once VLM inference was
+enabled) **and** measurably hallucinates (published flowchart-QA work finds VLM diagram
+summarization "prone to hallucinations, difficult to quantify accuracy", with worked
+examples of incorrect GPT-4-Vision descriptions).
+
+Therefore: a value read from a figure by a VLM enters `evidence/inputs.json` only with its
+physical page, bbox and crop, and must clear the same two-track numeric gate as any other
+extracted number. A digitized curve point corroborated by no printed value and produced by
+only one engine is **`method-limited` at best, and never a baseline target**.
+
+### 11.5 Storage: link, hash and crops — amends §2.4
+
+§2.4 establishes that the corpus stays off GitHub but does not say what replaces it inside
+a paper folder. Resolved: **do not host the PDFs.**
+
+NASA's STI API documentation explicitly requests that for full-text sharing one should
+"use the citation URL for a record whenever possible (i.e. `ntrs.nasa.gov/citations/{id}`),
+rather than a full-text copy or download link." Redistributing the PDFs therefore cuts
+against the publisher's stated request, independently of cost. Content is free to the
+public, so a reviewer retrieves the identical file from the authoritative source.
+
+Each paper folder carries instead:
+
+| Item | Why |
+|---|---|
+| NTRS citation URL (`ntrs.nasa.gov/citations/<id>`) | Publisher-sanctioned pointer; permanent |
+| `sha256` of the exact PDF processed | Proves reviewer and worker hold the same bytes |
+| OCR Markdown | Small; already in git |
+| Extracted tables as files | Survives RAGFlow/parser being decommissioned (see §11.1) |
+| **Page crops of only the cited pages** | ~200 KB each; a reviewer can verify every cited number without the full scan |
+
+Programmatic download pattern, where needed:
+`ntrs.nasa.gov/api/citations/<id>/downloads/<id>.pdf`. Suggested attribution: "Data
+provided by NASA Scientific and Technical Information Program."
+
+This is strictly better than Git LFS: no 100 MB ceiling, no storage cost, survives forks.
+Note that **compression will not help** — these are already-compressed image scans inside a
+PDF container.
+
+**Open data gap:** the corpus audit reports page-count buckets but **no file-size buckets**,
+so the count of PDFs over 100 MB is not yet known. The mean is ~8.2 MiB across 774.47 GiB,
+but the top ten by size all exceed 800 MiB (max 1,794.07 MiB across only 202 pages). The
+audit script should be extended with size buckets (>100/50/25/10 MiB, plus size p50/p90/p95/p99).
+
+### 11.6 Split long volumes at intake — new, affects §4.2 Stage 2
+
+The longest documents are predominantly `SPECIAL_PUBLICATION`, `CONFERENCE_PAPER`,
+`CONFERENCE_PROCEEDINGS` and `OTHER`. A 3,460-page special publication or a 1,008-page
+proceedings is almost certainly **many separate papers bound together, not one argument**.
+For those, an intake-time document splitter is cheaper and more useful than retrieval across
+the whole volume, and yields a citable ~20-page constituent paper instead of a gigabyte
+container. **Check the top 20 by page count for this before sizing any retrieval stack.**
+
+### 11.7 Seed-time plan vs. locked card — amends §4.1, §4.2, §4.3
+
+The seeder should produce a plan, because ranking a queue requires a view of the approach,
+and because planning should only be paid for on survivors (~thousands, not 96,321). But the
+pre-registration guarantee in §4.2.2 requires the target to be frozen before any solver
+exists. Both are satisfied by two artifacts rather than one:
+
+- **`plan.md`** — written at seed time, advisory, revisable, used for ranking. **States no
+  target value**, only where the target lives (e.g. "Table 2, physical page 14"). A target
+  value written here would defeat R5 blinding before Loop 2 begins.
+- **`card.md`** — written at Stage 4, hash-locked by R3 before solver code exists, unchanged
+  from §4.2.2. `plan.md` is an *input* to Stage 4, never a replacement. Stage 4 may override
+  a stale plan and records why.
+
+The deep multi-model argument-to-consensus happens at the **per-paper pass**, not at seed
+time; the seeder writes only a rough README (why this paper, roughly how).
+
+**Model-bouncing rule:** converge at plan time, stay isolated at review time. More
+independent proposals genuinely improve plans, but `DESIGN_HISTORY.md` §6.3 cites AgentReview
+showing discussion rounds between reviewers cause herding and leniency — so R1–R7 remain
+strictly independent with no shared discussion and no visibility of each other's verdicts.
+
+### 11.8 R5 is not currently blind — amends §4.3
+
+§4.3 grants R5 "Locked `card.md` + PDF crops ONLY", but `card.md` holds the pre-registered
+target. The independent second solver is therefore shown the number it is meant to
+independently reproduce — the exact failure the lock exists to prevent.
+
+**Fix:** split `card.target.json` (target value, comparator) out of `card.md` (method,
+inputs, boundary conditions, tolerance rationale, evidence pointers). Hash both into
+`card_sha256`. R5 receives `card.md` + crops and never `card.target.json`; the comparison
+runs in `check_physics.py` after the second solve lands.
+
+**Related, from `REVIEW_FINDINGS.md`:** re-check the `lease_token` at **acceptance**, not
+only at claim. A worker that hit walltime can return after reassignment and push over the
+live worker's results.
+
+### 11.9 Coordination: build it; adopt three ideas — amends §7.1, §7.2, sub-plan `05`
+
+All eight surveyed candidates were researched for current status
+(`research/COORDINATION_DECISION.md`). Verdict: **build the ~200–300 line coordination
+layer; adopt none as a dependency.** Globus Compute is moot now that every participating
+site can reach GitHub; `signac-flow` is unmaintained upstream (successor: `row`); Balsam's
+current release is `balsam-flow 0.7.0a17`, an alpha; FireWorks requires MongoDB and shows
+thin maintenance. Three things to take:
+
+1. **Claim by git ref, not by pushing to main** (per `dnd-it/action-lock`): a ref can only be
+   created once and returns 422 if it exists — a true atomic compare-and-set, with no commit
+   and no contention against content pushes. This also avoids a starvation mode §7.2 does not
+   address: with enough concurrent writers on one branch, workers can spiral in
+   fetch/merge/push/retry indefinitely. Note even the push-based mutex actions push to a
+   dedicated lock branch, never to main.
+2. **Liveness from the scheduler, not a clock.** Concourse's Pool Boy queries the CI server to
+   decide whether a lock-holder is alive; our equivalent is `sacct`/`squeue`. A long queue wait
+   and a dead worker are indistinguishable to an expiry timeout and obvious to `sacct`.
+3. **No git inside compute jobs** (already §4.2.3) — reinforced by `datalad-slurm`, whose
+   `slurm-reschedule` command is effectively the third/revalidation loop and is worth
+   evaluating at Phase 2, bearing in mind its git-annex dependency.
+
+Remaining gap: a janitor can only query its own site's accounting, so cross-site liveness
+still needs either a per-site janitor or a heartbeat written into the lease ref.
+
+Also: `.github/workflows/mirror-to-upstream.yml` is stale and should be deleted — upstream
+has advanced past the fork, so a mirror run would now fail non-fast-forward. Deleting it
+resolves `QUESTIONS.md` Q1 in favour of a single canonical remote.
+
+### 11.10 Publication routing — new, see `research/PUBLICATION_AND_TEMPLATING.md`
+
+One canonical `record.json` per reanalysis; every human-facing artifact is a *render* of it,
+never the reverse. Templates become renderers plus a gate, not documents an agent fills in.
+**No number appears in prose unless it is a template substitution with a pointer into
+`evidence/`**, enforced by `check_paper.py`.
+
+| Venue | Automatable | Note |
+|---|---|---|
+| GitHub Pages | Fully | Must publish the rejects too, or the denominator is invisible |
+| Zenodo | Yes, via API | **Sandbox in CI; production capped and promoted by hand — a DOI cannot be deleted.** Use the concept DOI for cross-references; retraction is a new version with `supersedes`, never a delete |
+| ReScience C | **No** | One replication per original, ever; two reviewers must *reproduce* the result, so the lowest solver tier must run in a container off-cluster. Hand-pick 1–2/year |
+| arXiv | **Never** | Unchecked LLM output risks a **one-year suspension plus a standing prior-peer-review requirement**, landing on a named person. Reference-resolver checking in `check_paper.py` is worth doing for this reason alone |
+| NTRS / OSTI | n/a | Read-only; no external deposit path. NASA's errata mechanism is internal |
+
+### 11.11 Corpus audit corrections — amends §2.1
+
+- **OCR Markdown is 8.922 GiB (9.56 billion characters), not ~6 GB.** Update §4's pipeline
+  diagram, `DESIGN_HISTORY.md` §5 and the per-cluster Globus staging estimate. Loop 1's token
+  budget scales with this.
+- **Page-marker fidelity is better than §2.2 assumed and the defect is sharply localized:**
+  all 93,010 anchored `ocr_vllm.py` files match their physical PDF page counts **100.00%**,
+  with only 287 failed pages across 13 files (1965–1969). The 3,225 unanchored legacy files
+  are almost entirely **1950–1953 (3,220)** plus 5 in 1970. Treat 1950–1953 as a known
+  unanchored block requiring `unanchored` citation handling, and 1954 onward as anchored.
+- **OCR coverage is 96,235 / 96,277 (99.96%)**; 42 valid PDFs lack an OCR file.
+
+### 11.12 The pilot fixtures cannot test the anchored path — amends §8.4, Phase 1
+
+**All 13 example papers have zero page markers** — the entire fixture set is legacy
+unanchored output, including both flagship results (Lessen `NTRS-19930092040`, Pekeris
+`NTRS-19930082992`). None of the 93,010 cleanly anchored files is represented. Phase 1
+therefore cannot exercise the anchored citation path with the current fixtures. **Add 2–3
+anchored papers (1954+) as fixtures before Phase 1.**
+
+Characterization of the existing set, for fixture selection:
+
+- **Representative:** `NTRS-19930092119` (Mayo, hydrodynamic impact) — 17 pp, 55 KB, 26
+  figure references, 5 table references, 54 table rows actually extracted.
+- **Stress case:** `NTRS-19930092017` — 14 pp but 47 KB with 41 numeric table rows and 27
+  figure references; the densest numeric test of the extraction gate.
+- **Atypical:** `NTRS-19930082992` (Pekeris) — 14 KB over 11 pp, **no tables at all**, 6
+  figure references; almost pure equations. Note that the project's discrepancy finding came
+  from this paper, and nothing about it would have revealed the table-extraction problem in
+  §11.1 — a caution against generalizing from it.
+
+Incidental: Lessen's closing paragraph asks that further solutions be performed "as soon as
+more high-speed computing-machine service can be obtained" — a textbook Channel A hit inside
+an existing fixture, usable as a positive control for §4.1.
