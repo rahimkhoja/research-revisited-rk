@@ -1,0 +1,23 @@
+{
+  "base_url": "https://inference.vulcan.alliancecan.ca/v1",
+  "probed_at": "2026-12-31T11:36:59-0600",
+  "models_served": [],
+  "probe": {
+    "prompt": "What is 97 times 13? Reply with only the number.",
+    "expected": "1261"
+  },
+  "summary": {
+    "probed": 1,
+    "responded": 0,
+    "correct": 0
+  },
+  "results": [
+    {
+      "model": "test",
+      "surface": "openai",
+      "status": 0,
+      "latency_s": 0.03,
+      "error": "URLError: <urlopen error Tunnel connection failed: 403 Forbidden (agent proxy: no rule or network setting allows this host)>"
+    }
+  ]
+}
