@@ -1,20 +1,21 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-
-# Slurm job outputs (logs land in slurm/, not the repo root)
-slurm-*.out
-*.err
 
 # Editors / OS
-.vscode/
-.idea/
-.DS_Store
-
 # Local scratch
-scratch/
-tmp/
+# Python
+# Slurm job outputs (logs land in slurm/, not the repo root)
+*.egg-info/
+*.env
+*.err
+*.py[cod]
+.DS_Store
 .aleph.env
+.idea/
+.venv/
+.vscode/
+__pycache__/
+aleph_probe_report.json
+panel.json
+scratch/
+slurm-*.out
+tmp/
+venv/
