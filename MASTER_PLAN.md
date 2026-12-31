@@ -902,3 +902,130 @@ changes eligibility.
 This keeps the one rule that matters from §11.10: **no number appears in prose unless it is a
 template substitution with a pointer into `evidence/`.** A freely-editable section list breaks
 that guarantee at the structural level, before any number is even written.
+
+### 11.16 Report assembly: section library + gated MCP — decided, supersedes the caution in §11.15
+
+Agreed design, combining the comprehensive template with the eligibility guarantee:
+
+**A. Build the full section library.** A large catalogue covering every section these review
+reports might need, since reports will differ substantially from each other. Each section is a
+directory, not a heading in one monolithic file:
+
+```
+templates/sections/<section-id>/
+  meta.yaml      # id, title, order, requires (precondition expression), fill-once vs repeatable
+  prompt.md      # the drafting instruction for THIS section only
+  skeleton.md    # the substitution skeleton; every number is a {{placeholder}}
+```
+
+**B. Three section classes, by who decides:**
+
+| Class | Who adds it | Examples |
+|---|---|---|
+| **Fixed** — always present, pre-filled by code, never model-chosen | Renderer | Attribution (operators per site), model/provider versions, validated NASA source block (§11.15), compute environment incl. architecture, summary scaffold, results tables, verdict, provenance footer |
+| **Gated** — eligible only when its precondition evaluates true | MCP, after the gate check | Discrepancy, grid convergence, figure digitization, extension/sweep, sensitivity, unverifiable-reason |
+| **Free** — always addable, carries no claim | MCP, freely | Background on the original work, method narrative, related reports, limitations, notes for future re-scan |
+
+**C. The MCP contract.** Start from a blank report. The agent may:
+
+- `list_sections()` → every section in the library with its title, class, and — for gated
+  sections — **whether its precondition currently evaluates true, and why or why not**.
+- `add_section(id)` → appends it, **but refuses with the failed precondition** if the section is
+  gated and not eligible. The refusal is the point: a model that asks for a discrepancy section
+  on a paper with no recorded discrepancy gets told exactly which gate said no.
+- `remove_section(id)` → permitted for free sections only. **Fixed sections cannot be removed and
+  gated sections cannot be removed once their precondition is true** — a real discrepancy cannot
+  be dropped by deciding not to mention it.
+- `fill_section(id, …)` → drafts within that section's skeleton, seeing only that section's
+  inputs (preserving §4.2.1 isolation).
+
+Preconditions are expressions over `record.json` / `claims.json` / `gates.json` only — never a
+model's opinion. Examples: discrepancy requires `any(claim.verdict == "Refined-Discrepancy")`
+**and** `gates.all_passed`; grid convergence requires `len(refinement_levels) >= 3`;
+digitization requires `any(input.source == "figure")`.
+
+**D. Why this satisfies both goals.** Every report looks the same and follows the same
+instruction set, because the fixed sections and ordering come from code. The agent can compose
+the variable middle. And a section making a claim can only appear once the evidence for it
+exists. The MCP is a *gate with a catalogue*, not a free section editor.
+
+**E. Test it.** The section library is the most testable part of the system: for a given
+`record.json`, the eligible set is deterministic. Phase 1 should include fixtures asserting that
+a clean replication cannot produce a discrepancy section, that a 2-level run cannot produce a
+grid-convergence section, and that a figure-free paper cannot produce a digitization section.
+
+### 11.17 Re-review: gaps still open before implementation
+
+A deliberate second pass over everything discussed, looking for what is *not* covered anywhere
+in §1–§11 or the research notes. Ordered by how expensive they are to fix after work starts.
+
+**1. Revalidation has no pass criterion.** §11.14 says results must match "within tolerance" but
+no tolerance is defined. Two runs on different architectures will differ in the last digits, and
+an iterative or chaotic solver may differ much earlier. Without a declared comparison metric per
+solver tier, the revalidation step cannot pass or fail — it can only be argued about. **Needs:
+a per-tier comparison spec (which quantities, relative or absolute, what epsilon, what to do
+about non-deterministic reductions) committed before the first revalidation run.** This is the
+largest hole in the design as it stands.
+
+**2. No stated action when the two clusters disagree.** §4.3 escalates R5 disagreement to a
+human; §11.14 says nothing about a revalidation mismatch. Is the paper blocked, published with a
+mismatch note, or re-run a third time? Define it, or the first mismatch becomes an ad-hoc
+decision made under pressure.
+
+**3. The agentic path is not reproducible, and the plan should say so.** The science is
+reproducible — that is what §11.14 buys. But the models that wrote the plan, the card and the
+report will not exist in their current form in two years, and no amount of version recording
+changes that. **State plainly: the solver path is reproducible, the agentic path is replayable
+only in outline, and this is acceptable precisely because the physics gates are deterministic
+and the evidence is pinned.** Better to assert this than to have a reviewer notice it first.
+
+**4. Output licensing is undeclared.** Zenodo deposit requires a license choice, and it is
+effectively irrevocable once DOIs are minted. Reports (text), derived data (tables, digitized
+curves) and code may want different licenses. US federal works are generally not copyrightable,
+but our derived artifacts are ours. **Decide before the first deposit, not at deposit time.**
+
+**5. Authorship and accountability are unresolved.** §11.10 raised it; it is still open, and it
+now has a concrete shape from discussion: per-site operator attribution, with the system named as
+an instrument. Still needed: who is the accountable author of record, what institutional
+affiliation is used (this requires University sign-off, not just a decision here), and **who
+retracts a report found to be wrong**. A published DOI with no named responsible party is a
+liability.
+
+**6. OCR re-generation invalidates derived artifacts.** `REVIEW_FINDINGS.md` notes that an OCR
+correction invalidates derived spans, crops and cases. `record.json` must pin the OCR producer
+version and the `.md` hash, and `check_paper.py` must fail when the pinned OCR no longer matches
+the corpus index. Otherwise an upstream fix silently falsifies published reports.
+
+**7. The human-gate queue arithmetic still does not close.** `QUESTIONS.md` Q4 caps pending human
+review at ~10; the aspiration is ~100 reanalyses/month. Even if only discrepancy and extension
+claims are gated, that is plausibly 10–30 per month needing a human. **Either the cap rises, the
+intake rate falls, or a second reviewer is recruited — and that is a staffing question, not an
+architecture one.** It should be answered before scale-out, not discovered at it.
+
+**8. No per-paper resource budget.** §4.2.5 caps submissions per tick and retries per stage, but
+nothing caps total cost for one paper across all stages and attempts. A pathological paper can
+consume unbounded core-hours and tokens across repeated builds. **Add a per-paper budget in
+`state.json` — core-hours, GPU-hours, tokens — checked before each stage, which when exceeded
+parks the paper for human review rather than failing it.**
+
+**9. Allocation authorization is assumed, not recorded.** This runs on a national cluster under
+PAICE/DRAC. §4.2.5's good-citizenship rules are necessary but not sufficient: sustained
+unattended use at scale needs explicit allocation approval and a named project, and operating
+the cluster is not the same as being authorized to consume it this way. Record the allocation
+under which this runs, and the approval, in the repo. Given that outputs will carry institutional
+affiliation (gap 5), this and the attribution question should be settled together.
+
+**10. Seeder is a single point of failure.** Loop 1 is deliberately single-writer on one cluster
+(§4.1). If that site is down the queue stops growing. Low severity — the queue is deep — but
+worth a line saying so rather than discovering it during an outage.
+
+**11. Channel B yield is still unmeasured.** Carried forward and unchanged: it determines whether
+gap 7 is survivable. This remains the single most important number to obtain before building.
+
+**12. Audit script needs size buckets.** Carried forward: the count of PDFs over 100 MB is still
+unknown (§11.5).
+
+**Of these, three change the architecture and should be settled first: gap 1 (revalidation
+tolerance), gap 7 with gap 11 (queue arithmetic and Channel B yield), and gap 5 (authorship and
+affiliation, because it gates publication entirely).** The rest can be resolved during Phase 0–1
+without rework.
