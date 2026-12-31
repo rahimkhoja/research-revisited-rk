@@ -670,7 +670,24 @@ never the reverse. Templates become renderers plus a gate, not documents an agen
 |---|---|---|
 | GitHub Pages | Fully | Must publish the rejects too, or the denominator is invisible |
 | Zenodo | Yes, via API | **Sandbox in CI; production capped and promoted by hand — a DOI cannot be deleted.** Use the concept DOI for cross-references; retraction is a new version with `supersedes`, never a delete |
-| ReScience C | **No** | One replication per original, ever; two reviewers must *reproduce* the result, so the lowest solver tier must run in a container off-cluster. Hand-pick 1–2/year |
+| **ReScience C** (`resciencec.theoj.org`) | **No** | One replication per original, ever; two reviewers must *reproduce* the result, so the lowest solver tier must run in a container off-cluster. Hand-pick 1–2/year |
+
+**Correction — two clusters does not satisfy ReScience C.** These are two separate
+requirements and were conflated in discussion:
+
+- **R5's independent second solve, ideally cross-site (§4.3)** is *our own* anti-error check:
+  a different model family re-solves the problem, preferably on different hardware and a
+  different software stack, and disagreement escalates to a human. This is internal.
+- **ReScience C requires two of *their* reviewers to reproduce the result**, and rejects the
+  submission if either cannot do so before the deadline. Those reviewers are volunteers with
+  no DRAC allocation and no access to Vulcan. Running on ten of our own clusters does nothing
+  for this.
+
+The actual requirement is therefore a **laptop-runnable container for the lowest solver
+tier**, even when the production run uses CVMFS on an HPC system. That is a design constraint
+on the solver ladder (§8.1), not a publication detail, and it should be settled before any
+ReScience C submission is contemplated. It also pays off twice: the same container is what
+makes the third/revalidation loop runnable anywhere.
 | arXiv | **Never** | Unchecked LLM output risks a **one-year suspension plus a standing prior-peer-review requirement**, landing on a named person. Reference-resolver checking in `check_paper.py` is worth doing for this reason alone |
 | NTRS / OSTI | n/a | Read-only; no external deposit path. NASA's errata mechanism is internal |
 
@@ -708,3 +725,43 @@ Characterization of the existing set, for fixture selection:
 Incidental: Lessen's closing paragraph asks that further solutions be performed "as soon as
 more high-speed computing-machine service can be obtained" — a textbook Channel A hit inside
 an existing fixture, usable as a positive control for §4.1.
+
+### 11.13 Research-integrity context — positioning, and a risk
+
+2026 saw a wave of AI-driven fraud detection in the literature, and this project will be
+read against it. The scale is real:
+
+- An AI-powered audit by Blacklight Science and the Metascience Observatory detected
+  **13,555 papers with duplicated images and statistical anomalies between October and
+  December 2026**, concentrated in medicine (5,465) and biology (4,600).
+- A 2026 *BMJ* study trained on known retracted paper-mill papers flagged roughly **261,000
+  of 2.6 million cancer-research papers (~10%)** as stylistically similar.
+- More than **400,000 papers** suspected of paper-mill origin have been published in the last
+  20 years. Paper mills are estimated to double every ~18 months, while retractions and
+  PubPeer flags double every 3–4 years — the gap is widening.
+- Only **28.7%** of suspected paper-mill papers have been retracted (34.1% for suspected image
+  duplication), so detection is far ahead of correction.
+
+**Why this helps us:** it establishes that verification, not generation, is the binding
+constraint on the literature — the same premise as §1.1. The audience for execution-verified
+reanalysis is larger than it was a year ago.
+
+**Why it is also a risk, and what distinguishes us.** That wave is drawing criticism on
+exactly the axes this project is built to avoid, and we could be mistaken for part of it:
+
+| Their failure mode | Our corresponding invariant |
+|---|---|
+| **363 papers that passed an AI screen had not been reviewed by a human** (Metascience Observatory, Dec 16 2026) | Human gate on all external publication (§1.2) |
+| Statistical/stylistic screening with **no execution** — a flag is a suspicion, not a result | Five immutable programmatic physics gates on real solver output (§8.3) |
+| **Very low recall**: a general-purpose model found image problems in only **1 of 46** retracted papers; Blacklight's scan covers only some generators and seeds | R1 stratified audit over accepts, rejects *and* neither-channel samples, reporting true denominators (§4.1) |
+| Detectors poorly matched to the artifact — e.g. AI detectors shown to be poor Western-blot classifiers, with the authors calling for purpose-built models | Purpose-built element models (§11.2) and a hand-labelled gold set (§5.3) rather than a general VLM asked to judge |
+| Flags published without the denominator, so the false-positive rate is unknowable | Publish the rejects (§11.10); `[¬Re]` and "could not reanalyse" are first-class outputs (§1.3) |
+
+**Framing consequence.** This project is *not* fraud detection and should never be described
+as such. These are 1950–1980 federal technical reports whose authors were working with slide
+rules and desk calculators and who frequently *said in print* what they could not compute.
+A discrepancy here is almost always an era limitation, not misconduct, and §1.3's verdict
+vocabulary (`Confirmed` / `Refined-Discrepancy` / `Extended` / `Unverifiable`) deliberately
+carries no accusatory register. Most of these authors are dead and cannot respond; the
+`Refined-Discrepancy` path must stay strictly human-gated (§11.8) for that reason as much as
+for correctness. Where an author is living, route to a human regardless of verdict.
