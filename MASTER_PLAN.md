@@ -1029,3 +1029,104 @@ unknown (§11.5).
 tolerance), gap 7 with gap 11 (queue arithmetic and Channel B yield), and gap 5 (authorship and
 affiliation, because it gates publication entirely).** The rest can be resolved during Phase 0–1
 without rework.
+
+### 11.18 Aleph verified against the live gateway — amends §5.1, §6, §11.3
+
+Full findings in [`research/ALEPH_API_SURFACE.md`](./research/ALEPH_API_SURFACE.md); tooling in
+[`tools/`](./tools/README.md) (`aleph.py` for models/ask/panel, `aleph_probe.py` for measurement).
+Verified by authenticated calls, not inference from docs.
+
+#### Retraction: §11.3's retrieval argument no longer holds
+
+Three always-on chat models carry a **524,288-token context** (`qwen4-35b-a3b`, `qwen38-27b`,
+`Qwen4-35B-A3B-abliterated`); `gemma-4-31b` has 262,144. Measured against the corpus
+(9.56 G characters / 6,870,260 pages ≈ **348 tokens/page**), a 512K window holds ~1,500 pages:
+
+| | Pages | Tokens | Fits? |
+|---|---:|---:|---|
+| median | 35 | 12K | yes |
+| p95 | 261 | 91K | yes |
+| p99 | 534 | 186K | yes |
+| max | 3,580 | 1,245K | no |
+
+**Over 99% of the corpus fits whole in context**, including the ~19,500 documents §11.3 said
+needed retrieval. Those need a long-context model, which is already running. Retrieval drops from
+prerequisite to optimisation — still useful for *cross-paper* lookups ("airfoil coordinates from
+Ref. 3") and cost, but not required. `bge-m3` (75 ms on an L40S) and `bge-reranker-v2-m3` are
+served if wanted. **This does not touch §11.1:** missing tables are a parsing problem, not a
+retrieval one, and remain the real gap.
+
+#### Hard limits on the async task API — constrains §4.1
+
+| Limit | Value | Consequence |
+|---|---|---|
+| `max_pages_per_pdf` | **500** | The 1,159 documents over 500 pages cannot be submitted whole — independently forces the splitter in §11.6 |
+| `retention_hours` | **24** | **Task results are deleted after a day.** The tick job must collect within 24 h or the work is lost — this bounds tick cadence |
+| `max_active_tasks_per_user` | 10 | Per-user concurrency cap; multi-operator attribution (§11.15) also raises throughput |
+| `max_files_per_task` | 200 | Loop 1 over 96,321 docs is ≥482 tasks |
+| `timeout_seconds` | 3600 | One hour per task |
+
+`loop_mode: "pdf_pages"` exists for per-page PDF work and `continue_on_item_error` defaults true
+with per-item failures in `error.log` — the right shape for Loop 1. `glm-ocr` is currently the
+**only** task-enabled model.
+
+#### `/v1/capacity` is the back-off signal
+
+Returns live per-GPU reservation state (node, UUID, reserved vs total bytes, shares) with an
+`age_seconds` and an `advisory` flag. This closes the open item in `research/STAGE_SPEC.md` §7 and
+gives §4.2.5's good-citizenship rules a concrete inference-side mechanism to match the Slurm-side
+caps.
+
+#### The truncation trap — affects every review gate
+
+Reasoning models default to `reasoning_effort: "high"` and **the output budget covers the thinking
+as well as the answer**. A request can spend its whole budget reasoning and return an empty string
+with HTTP **200** and `finish_reason: "length"`. A first probe run scored `gpt-oss-120b` and
+`gpt-oss-20b` as *wrong*; they had returned nothing at all.
+
+**Every R-gate runner and `check_paper.py` must check `finish_reason`/`stop_reason` and treat
+`length` as incomplete, never as a verdict.** Use `reasoning_effort: "none"` for extraction and
+scoring; reserve `high`/`xhigh` for genuine reasoning with a large budget.
+
+#### Model aliasing is real, and it silently breaks §4.3
+
+`qwen25-vl-72b`'s own card states it is *"served by qwen25-vl-72b-awq"*. Two nominally distinct
+reviewers resolving to one backing model satisfies `reviewer.family != author.family` on paper
+while violating it in fact. **Verify distinctness at the gateway, from the `served_by` field in
+each response, not from model names.** `tools/aleph.py panel` warns when panel members share a
+`served_by`.
+
+#### Measured capability, and where these models belong
+
+14 ready chat models all responded; **12 of 14** got a checkable arithmetic question right (only
+`tiny-aya-global` and `tinyllama-1-1b` failed — a useful negative control). `gpt-oss-120b` is
+fastest at ~70 tok/s. Some models showed 16–53 s first-call latency despite reporting `ready`, so
+warm-up persists past the readiness flag.
+
+Routing guidance for §6:
+
+| Use | Models | Why |
+|---|---|---|
+| Loop 1 triage, plan swarm (§11.7), R1–R7 review | Aleph open models | Cheap, wide, and genuinely multi-family — which is what review isolation requires |
+| Solver authoring (Stage 5), final interpretation (R6) | Strongest available model | Highest-consequence reasoning |
+| **Any numeric judgement** | **None — code only** | The physics gates (§8.3) and the two-track extraction gate (§5.3) own this. No model verdict substitutes |
+
+The division is the project's own thesis applied to itself: the AI drives, the solvers do the
+science, and the numbers are checked by code.
+
+#### First panel run — three independent confirmations of gap 1
+
+Asked `qwen35-122b`, `gpt-oss-120b` and `qwen38-27b`, in isolation, for the strongest objection to
+calling a same-stack two-cluster rerun "independent revalidation". All three independently
+identified **common-mode failure through the shared CVMFS stack**, and each proposed a variant of
+the same remedy (different compiler, different stack snapshot, differing binary hashes). That is
+three independent confirmations of §11.14's caution and §11.17 gap 1, and a working demonstration
+that cheap open models are useful for review here.
+
+#### Operator note
+
+`GET /metrics` and `/readyz` answer **without authentication**, exposing all 109 model names and
+per-model usage counters across 17 metric families. No credentials or user data, and much is
+public anyway — but it discloses what is served and how much traffic each model takes. Worth a
+deliberate decision rather than a default. Separately, the gateway's `/openapi.json` declares no
+`securitySchemes`, so generated clients will omit auth and fail confusingly.
