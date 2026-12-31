@@ -670,7 +670,7 @@ never the reverse. Templates become renderers plus a gate, not documents an agen
 |---|---|---|
 | GitHub Pages | Fully | Must publish the rejects too, or the denominator is invisible |
 | Zenodo | Yes, via API | **Sandbox in CI; production capped and promoted by hand — a DOI cannot be deleted.** Use the concept DOI for cross-references; retraction is a new version with `supersedes`, never a delete |
-| **ReScience C** (`resciencec.theoj.org`) | **No** | One replication per original, ever; two reviewers must *reproduce* the result, so the lowest solver tier must run in a container off-cluster. Hand-pick 1–2/year |
+| **ReScience C** (`resciencec.theoj.org`) | **No** | One replication per original, ever; two reviewers must *reproduce* the result — satisfied by the `run.sh` / `job.sbatch` split over public CVMFS, no container needed (§11.14). Hand-pick 1–2/year |
 
 **Correction — two clusters does not satisfy ReScience C.** These are two separate
 requirements and were conflated in discussion:
@@ -773,14 +773,55 @@ run off-cluster. Revalidation means: **the job scripts produced on cluster A are
 unchanged on cluster B, and the results must match within tolerance.** It is called the
 *revalidation step*, never peer review.
 
-Two consequences to record honestly rather than discover later:
+**The container is unnecessary because CVMFS is public.** An earlier draft of this section
+claimed that dropping the container forecloses ReScience C. **That was wrong and is retracted.**
+The Alliance software stack is openly accessible off-cluster:
 
-1. **This effectively forecloses ReScience C.** Their two assigned reviewers must reproduce the
-   result themselves, and they have no DRAC allocation. Without an off-cluster path a
-   submission is likely to be rejected on reproducibility grounds, however good the science.
-   ReScience C therefore drops from "hand-pick 1–2/year" to **opportunistic at best**. Reopening
-   it later means building the container; that door is closed, not locked.
-2. **Two DRAC clusters sharing one CVMFS stack is a weaker test than it appears.** It does
+- The Alliance's own CVMFS material states open access to the Compute Canada repos, "available
+  out of the box thanks to global config repo", via
+  `source /cvmfs/soft.computecanada.ca/config/profile/bash.sh`.
+- There are published instructions for accessing the repositories **on your own computer** by
+  installing and configuring the CVMFS client; `cvmfs-config-computecanada` configures a client
+  with the config repository, which makes the other repositories available.
+- The stack is **identical on all new clusters**, rooted at `/cvmfs/soft.computecanada.ca` with
+  `gentoo/2023` loaded by default.
+- Third parties already do this: CANFAR mounts the Alliance stack for all its sessions, and
+  Vanderbilt's ACCRE R9 cluster — in the United States — provides Alliance software via CVMFS.
+
+**Therefore the architectural rule (decided):** the science script and the Slurm submission are
+**two separate files**.
+
+- `run.sh` — the science. Sources the CVMFS profile, `module load`s pinned versions, runs the
+  solver. No `sbatch`, no `#SBATCH`, no scheduler assumptions, no site paths. Runnable on any
+  machine with the CVMFS client mounted.
+- `job.sbatch` — a thin Slurm wrapper that sets resources and calls `run.sh`. Nothing
+  scientific in it.
+
+This makes every reanalysis reproducible by anyone who can mount CVMFS, works automatically on
+our clusters, and **keeps ReScience C open** — their reviewers need no allocation. Restore
+ReScience C to "hand-pick 1–2/year" in §11.10.
+
+Three real constraints on what the reviewer-reproducible tier may use:
+
+1. **Public repo only.** Commercial software lives in `restricted.computecanada.ca` behind group
+   permissions. The base case must use only openly distributed software — SU2, OpenFOAM, Gmsh
+   and `scipy-stack` all qualify (§8.1), but verify per solver before promising reproducibility.
+2. **No GPU and no interconnect-dependent MPI in the base case.** CVMFS deliberately excludes the
+   OS kernel, drivers, `libcuda` and anything privileged, and the Slurm, Lustre and
+   InfiniBand/OmniPath client libraries are a documented grey area — present in the Gentoo layer
+   but overridable via `PATH`/`LD_LIBRARY_PATH`. A base case that is serial or shared-memory, or
+   uses plain TCP MPI, reproduces anywhere; one that needs IB or CUDA does not. This aligns with
+   §8.2 routing FP64 work to CPU anyway.
+3. **Record the architecture.** The stack ships multiple architectures (`x86-64-v3`,
+   `x86-64-v4`); `env.json` must record which was used, since a reviewer on different hardware
+   gets a different build.
+
+Practical note for reviewers: a cold CVMFS cache makes the first run slow. Say so in the report's
+reproduction instructions rather than letting a reviewer conclude the job is hung.
+
+One consequence remains unchanged:
+
+1. **Two DRAC clusters sharing one CVMFS stack is a weaker test than it appears.** It does
    genuinely catch: hard-coded paths, non-determinism in the solver or in thread/rank ordering,
    unpinned module versions, scratch-layout assumptions, and uninitialised-memory bugs that
    happen to be benign on one machine. It does **not** test stack independence — the same
