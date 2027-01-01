@@ -1,0 +1,92 @@
+{
+  "prompt_sha": "0fc5bf2e9bdbbc1e8ccbf4bd37e72dc4af12d9bb577c126e4e0f12853a9be719",
+  "asked_at": "2027-01-01T00:33:18-0600",
+  "models": [
+    "qwen35-122b",
+    "gpt-oss-120b",
+    "qwen38-27b",
+    "gemma-4-31b"
+  ],
+  "results": [
+    {
+      "model": "qwen35-122b",
+      "served_by": "qwen35-122b",
+      "status": 200,
+      "latency_s": 4.17,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 12202,
+      "completion_tokens": 252,
+      "text": "VERDICT: accept\nKIND: revisit\nSCORE: 8\nCOMPUTABLE: Compute the full neutral stability curve and growth rates for the free shear layer by directly integrating the Orr-Sommerfeld equation using spectral methods to resolve the critical layer singularity without asymptotic expansion truncation.\nSOLVER: Spectral collocation (Chebyshev) or high-order shooting method with complex contour integration; 16 cores x 15 minutes.\nWHY_NOW: Modern arbitrary-precision arithmetic and robust eigenvalue solvers allow direct integration through the critical layer singularity ($f'=c$) and high-Reynolds number asymptotics that were inaccessible to 1940s manual or early electronic calculator methods.\nBASELINE: The neutral stability curve and eigenvalues ($\\alpha, c, R$) reported in Figures 3 and Tables I/II of the original 1949 NACA report.\nRISK: The original paper admits inaccuracies at low $\\alpha R$ due to truncated series; if the modern solver fails to converge in the low-Reynolds number regime, the \"lower branch\" of the neutral curve may remain elusive, mirroring the original authors' failure.",
+      "resources": {
+        "model": "qwen35-122b",
+        "gpus": 4,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 131072,
+        "node": "rack01-11",
+        "gpu_product": "L40S",
+        "latency_ms": 3775
+      }
+    },
+    {
+      "model": "gpt-oss-120b",
+      "served_by": "gpt-oss-120b",
+      "status": 200,
+      "latency_s": 4.31,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 11852,
+      "completion_tokens": 341,
+      "text": "VERDICT: accept  \nKIND: revisit  \nSCORE: 6  \nCOMPUTABLE: compute high\u2011resolution neutral\u2011stability curves (\u03b1\u2011R\u2011c) for the free laminar boundary layer using modern spectral eigenvalue solvers and validate against the original NACA tables.  \nSOLVER: Chebyshev\u2011collocation discretisation of the Orr\u2011Sommerfeld operator with a QZ eigenvalue algorithm; \u2248\u202f128\u202fcores\u202f\u00d7\u202f10\u202fmin (\u2248\u202f20\u202fk core\u2011minutes).  \nWHY_NOW: we can resolve the singularity at f\u2032=c with contour\u2011integral and adjoint methods, use arbitrary\u2011precision arithmetic, and perform full parametric sweeps (\u03b1,\u202fR) that were infeasible on 1940s calculators.  \nBASELINE: the original NACA trial\u2011and\u2011error neutral\u2011stability curves and eigenvalue tables reported by Lessen (1949).  \nRISK: the Orr\u2011Sommerfeld operator for a doubly\u2011infinite domain is ill\u2011conditioned; numerical spurious modes may contaminate the spectrum if the far\u2011field boundary conditions are not handled with sufficient accuracy.",
+      "resources": {
+        "model": "gpt-oss-120b",
+        "gpus": 2,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 65536,
+        "node": "rack09-07",
+        "gpu_product": "L40S",
+        "latency_ms": 3709
+      }
+    },
+    {
+      "model": "qwen38-27b",
+      "served_by": "qwen38-27b",
+      "status": 200,
+      "latency_s": 7.83,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 12202,
+      "completion_tokens": 279,
+      "text": "VERDICT: accept\nKIND: revisit\nSCORE: 8\nCOMPUTABLE: The full neutral stability curve and growth rates for the free mixing layer (U2/U1=0) across a wide range of Reynolds numbers and wave numbers, including the low-Reynolds-number region where the original asymptotic expansion failed.\nSOLVER: Direct numerical integration of the Orr-Sommerfeld equation using a modern shooting method or spectral collocation (e.g., Chebyshev) on a finite domain with asymptotic boundary conditions; cost is negligible (< 1 core x 1 minute).\nWHY_NOW: The authors were limited by the IBM SSEC's speed and the necessity of using an asymptotic expansion in $1/R$ which broke down at low Reynolds numbers; modern solvers can handle the stiff ODE directly and explore the full parameter space without approximation errors.\nBASELINE: The neutral stability curves and specific eigenvalues presented in Table I and Figure 3 of the original paper, as well as modern high-precision references for mixing layer stability (e.g., Drazin & Reid).\nRISK: The primary risk is not computational failure but rather that the result is a well-established textbook case, offering little new physical insight unless extended to 3D or compressible regimes, which is outside the scope of a direct reanalysis.",
+      "resources": {
+        "model": "qwen38-27b",
+        "gpus": 2,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 65536,
+        "node": "rack09-05",
+        "gpu_product": "L40S",
+        "latency_ms": 7193
+      }
+    },
+    {
+      "model": "gemma-4-31b",
+      "served_by": "gemma-4-31b",
+      "status": 200,
+      "latency_s": 9.62,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 11512,
+      "completion_tokens": 181,
+      "text": "VERDICT: accept\nKIND: revisit\nSCORE: 7\nCOMPUTABLE: The neutral stability curves ($\\alpha, R$) and growth rates for the free laminar boundary layer between parallel streams.\nSOLVER: Spectral method (Chebyshev collocation) for the Orr-Sommerfeld equation; $\\sim 128 \\text{ cores} \\times 1,000 \\text{ minutes}$.\nWHY_NOW: The original author relied on a two-term asymptotic expansion and trial-and-error integration, which failed to capture the lower branch of the neutral stability curve and was inaccurate at low $\\alpha R$.\nBASELINE: Lin's neutral stability curve for Blasius flow and the author's original Figure 3.\nRISK: The \"free\" boundary conditions at infinity may require sophisticated domain mapping or large computational domains to avoid artificial boundary reflections.",
+      "resources": {
+        "model": "gemma-4-31b",
+        "gpus": 2,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 65536,
+        "node": "rack09-06",
+        "gpu_product": "L40S",
+        "latency_ms": 8977
+      }
+    }
+  ]
+}

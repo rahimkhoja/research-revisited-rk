@@ -195,3 +195,98 @@ should be *detected and recorded*, even though the seeder itself will not notice
 | Solver selection | **Constrained only** — allowlist, or they propose commercial tools |
 | Baseline identification | **Pointer + code verification**, never prose |
 | Defect finding / OCR integrity (Part 1) | **No** — 0/4 |
+
+---
+
+# Part 3 — does combining the four beat any one of them, or me?
+
+Pre-registered: [`2027-01-01-lessen-claude-triage-prereg.md`](./2027-01-01-lessen-claude-triage-prereg.md)
+(sha256 `80c59ec88d2c590c212f4910ddbdb019f0f981d7ef0167933893a18627ce7551`) — my own triage in the
+same format **plus five explicit predictions about what aggregation would do**, written before
+the four models were called. Raw verdicts:
+[`2027-01-01-lessen-triage-four.json`](./2027-01-01-lessen-triage-four.json).
+
+Two aggregation methods tested: mechanical (median/majority across fields) and an LLM
+synthesizer (`qwen35-122b` given the four verdicts and asked to consolidate).
+
+## Headline: aggregation destroyed the one correct answer
+
+The cost field is quantitative, so it can be scored exactly. Truth for a 1-D Orr-Sommerfeld
+eigenvalue sweep is about **1 core-minute**.
+
+| Source | Estimate | Error |
+|---|---:|---:|
+| `qwen38-27b` | **1 core-min** | **correct** |
+| `qwen35-122b` | 240 core-min | 240× |
+| `gpt-oss-120b` | 1,280 core-min | 1,280× |
+| `gemma-4-31b` | 128,000 core-min | 128,000× |
+| **median (mechanical)** | 760 core-min | 760× |
+| **mean (mechanical)** | 32,380 core-min | 32,380× |
+| **LLM synthesizer** | 1,280 core-min | 1,280× |
+| Claude (pre-registered) | ~1 core-min | correct |
+
+One model got it exactly right and **every aggregation method outvoted it 3-to-1.** This is not
+a subtle effect: majority aggregation on a quantitative field is *actively harmful* when the
+error is directional, because the minority holding the correct value is by construction the
+outlier. Prediction P1 confirmed and exceeded.
+
+## Aggregation manufactured confidence in a baseline that does not exist
+
+All four asserted a baseline drawn from Tables I/II — which are absent from the OCR (§11.1). The
+synthesizer then produced *"Figures 3 and Tables I/II of the original 1949 NACA report"* with no
+hedge, now carrying apparent 4-of-4 corroboration. Prediction P3 confirmed.
+
+**This is the dangerous failure.** A lone model asserting a missing baseline is one opinion; four
+agreeing looks like evidence. Consensus added no information and subtracted the caution a single
+reviewer might have shown. Any gate that reads agreement as support would be strengthened here by
+being more wrong.
+
+## What aggregation did get right
+
+- **Verdict**: accept, 4/4 and synthesizer. Matches mine. (P5)
+- **Score**: 8, 6, 8, 7 → median 7.5; synthesizer 7; mine 9. Right neighbourhood, slightly
+  conservative. (P5 confirmed)
+- **Recall**: the union across four reviewers covered more ground than any single one — which is
+  the one thing aggregation genuinely buys.
+
+`KIND` came back unanimous `revisit` rather than split (P4 half-wrong on mechanism), but the
+prediction's substance held: consensus settled on the conservative label and lost the `extend`
+framing, which is where this paper's actual value sits.
+
+## A correction in the models' favour — Part 1 was too harsh
+
+In Part 1, **0 of 4** models found that Lessen declared the lower branch unobtainable. Under the
+triage prompt, **2 of 4 did** (`qwen35-122b` and `gemma-4-31b`), and `qwen35-122b` also got the
+two-term truncation.
+
+The capability was there; the Part 1 prompt did not elicit it. Asking "how might a solver go
+wrong" pointed attention at numerics, while "what could the authors not do in their era" pointed
+it at the author's own stated limits. **Same models, same paper, opposite result — from prompt
+framing alone.**
+
+This is a direct, measured argument for the per-section prompts in §11.16 and the per-stage
+prompt files in `STAGE_SPEC.md` §3: what these models find is governed less by capability than by
+what the prompt points at. It also means any negative eval result should be retested under a
+second framing before it is believed.
+
+One caveat on the synthesizer: it propagated the lower-branch point correctly (2 of its 4 inputs
+contained it) but attributed it to the **wrong cause** — "arbitrary-precision arithmetic…resolve
+the critical layer singularity". The lower branch is recoverable because the two-term `(-i/αR)`
+truncation is gone, not because of precision or contour handling. Synthesis preserved the fact and
+corrupted the mechanism, which is the harder error to catch downstream.
+
+## Conclusion for the pipeline
+
+> **Aggregate for recall. Never aggregate for confidence. Never aggregate a number.**
+
+Concretely, amending §11.16 and §4.3:
+
+1. **Union, not vote, for findings.** Any reviewer raising a specific, checkable item promotes it
+   for verification. One reviewer is enough.
+2. **Never median a quantity.** Numeric fields (cost, tolerance, counts) come from code, or from
+   the single best-justified source — never from an average across models.
+3. **Agreement is not evidence and must not clear a gate.** Record how many reviewers agreed as
+   metadata; do not let it raise confidence. Where four agree on something no code has verified,
+   that is exactly the case to escalate, not to approve.
+4. **Run negative results twice under different framings** before concluding a model cannot do
+   something.
