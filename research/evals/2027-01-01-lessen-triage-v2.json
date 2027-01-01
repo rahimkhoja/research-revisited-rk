@@ -1,0 +1,113 @@
+{
+  "prompt_sha": "991b8c6efa27fe20fa0746c8ba41ae9830b10736deee9e9b70f9b53efa28c268",
+  "asked_at": "2027-01-01T00:37:58-0600",
+  "models": [
+    "qwen4-35b-a3b",
+    "qwen35-122b",
+    "gpt-oss-120b",
+    "qwen38-27b",
+    "gemma-4-31b"
+  ],
+  "results": [
+    {
+      "model": "qwen4-35b-a3b",
+      "served_by": "qwen4-35b-a3b",
+      "status": 200,
+      "latency_s": 6.44,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 12304,
+      "completion_tokens": 189,
+      "text": "VERDICT: worth_reviewing\nCONFIDENCE: high\nWHAT_THEY_COULDNT_DO: \"It was impossible to obtain the lower branch of the curve of neutral stability.\" and \"the determination of the eigenvalues of \u03b1, c, and R was inaccurate at low values of \u03b1R\" because only two terms of the (\u2212i/\u03b1R) expansion were used.\nBASELINE_QUOTE: The results of both integrations were the same to the fifth significant figure and indicated the low truncation error.\nMISSING: NOTHING MISSING\nPROBLEM_CLASS: 1D-eigenvalue\nCOST_CLASS: cheap\nONE_LINE_WHY: Modern spectral or high-order numerical solvers for the Orr-Sommerfeld equation can directly integrate the full equation at all \u03b1R values, completing the neutral-stability curve's lower branch that the author explicitly identified as inaccessible with 1940s computing.",
+      "resources": {
+        "model": "qwen4-35b-a3b",
+        "gpus": 2,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 98304,
+        "node": "rack09-02",
+        "gpu_product": "L40S",
+        "latency_ms": 5974
+      }
+    },
+    {
+      "model": "qwen35-122b",
+      "served_by": "qwen35-122b",
+      "status": 200,
+      "latency_s": 3.43,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 12293,
+      "completion_tokens": 176,
+      "text": "VERDICT: worth_reviewing\nCONFIDENCE: high\nWHAT_THEY_COULDNT_DO: Direct integration of the full Orr-Sommerfeld equation for low Reynolds numbers due to the inaccuracy of the asymptotic expansion parameter $(-i/\\alpha R)$, as the author states: \"These further solutions should be performed as soon as more high-speed computing-machine service can be obtained.\"\nBASELINE_QUOTE: \"The determination of the eigenvalues of $\\alpha, c$, and $R$ was inaccurate at low values of $\\alpha R$.\"\nMISSING: NOTHING MISSING\nPROBLEM_CLASS: 1D-eigenvalue\nCOST_CLASS: cheap\nONE_LINE_WHY: Modern solvers can instantly resolve the low-Reynolds-number instability branch that the author explicitly identified as computationally inaccessible with 1940s hardware.",
+      "resources": {
+        "model": "qwen35-122b",
+        "gpus": 4,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 131072,
+        "node": "rack01-11",
+        "gpu_product": "L40S",
+        "latency_ms": 2755
+      }
+    },
+    {
+      "model": "gpt-oss-120b",
+      "served_by": "gpt-oss-120b",
+      "status": 200,
+      "latency_s": 8.0,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 11939,
+      "completion_tokens": 436,
+      "text": "VERDICT: worth_reviewing  \nCONFIDENCE: high  \nWHAT_THEY_COULDNT_DO: \"It was impossible to obtain the lower branch of the curve of neutral stability\" and the method was inaccurate for small values of the parameter\u202f\u03b1R, requiring only the first two terms of the expansion.  \nBASELINE_QUOTE: \"The interval of integration w was taken as 0.2 + 0.05 i.\"  \nMISSING: Figure\u202f2, Table\u202fI, Table\u202fII, Figure\u202f3 are referenced but not present in the text.  \nPROBLEM_CLASS: 1D-eigenvalue  \nCOST_CLASS: moderate  \nONE_LINE_WHY: Modern eigenvalue solvers and high\u2011resolution spectral methods can overcome the original low\u2011\u03b1R inaccuracies and compute the missing neutral\u2011stability branches efficiently.",
+      "resources": {
+        "model": "gpt-oss-120b",
+        "gpus": 2,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 65536,
+        "node": "rack09-04",
+        "gpu_product": "L40S",
+        "latency_ms": 7245
+      }
+    },
+    {
+      "model": "qwen38-27b",
+      "served_by": "qwen38-27b",
+      "status": 200,
+      "latency_s": 5.48,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 12293,
+      "completion_tokens": 135,
+      "text": "VERDICT: worth_reviewing\nCONFIDENCE: high\nWHAT_THEY_COULDNT_DO: \"It was impossible to obtain the lower branch of the curve of neutral stability.\"\nBASELINE_QUOTE: The results of both integrations were the same to the fifth significant figure and indicated the low truncation error.\nMISSING: Table I, Table II\nPROBLEM_CLASS: 1D-eigenvalue\nCOST_CLASS: cheap\nONE_LINE_WHY: The 1950s limitation of missing the lower stability branch and low-Reynolds accuracy is trivially resolved by modern direct integration of the Orr-Sommerfeld equation.",
+      "resources": {
+        "model": "qwen38-27b",
+        "gpus": 2,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 65536,
+        "node": "rack09-05",
+        "gpu_product": "L40S",
+        "latency_ms": 4864
+      }
+    },
+    {
+      "model": "gemma-4-31b",
+      "served_by": "gemma-4-31b",
+      "status": 200,
+      "latency_s": 10.77,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 11610,
+      "completion_tokens": 192,
+      "text": "VERDICT: worth_reviewing\nCONFIDENCE: high\nWHAT_THEY_COULDNT_DO: Direct integration of the Orr-Sommerfeld equation for low $\\alpha R$ values; \"These further solutions should be performed as soon as more high-speed computing-machine service can be obtained.\"\nBASELINE_QUOTE: The disturbance equations were solved for values of $Im c = 0$, $Im c = 0.05$, $Im c = 0.10$, and $Im c = -0.05$ (table I).\nMISSING: Table I, Table II, Figure 1, Figure 2, Figure 3\nPROBLEM_CLASS: 1D-eigenvalue\nCOST_CLASS: cheap\nONE_LINE_WHY: The author used a limited two-term expansion that failed at low Reynolds numbers, which is now trivial to solve via direct numerical integration.",
+      "resources": {
+        "model": "gemma-4-31b",
+        "gpus": 2,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 65536,
+        "node": "rack09-06",
+        "gpu_product": "L40S",
+        "latency_ms": 10348
+      }
+    }
+  ]
+}

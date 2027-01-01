@@ -1,0 +1,29 @@
+{
+  "prompt_sha": "991b8c6efa27fe20fa0746c8ba41ae9830b10736deee9e9b70f9b53efa28c268",
+  "asked_at": "2027-01-01T00:38:25-0600",
+  "models": [
+    "Qwen4-35B-A3B-abliterated"
+  ],
+  "results": [
+    {
+      "model": "Qwen4-35B-A3B-abliterated",
+      "served_by": "Qwen4-35B-A3B-abliterated",
+      "status": 200,
+      "latency_s": 4.07,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 12304,
+      "completion_tokens": 179,
+      "text": "VERDICT: worth_reviewing\nCONFIDENCE: high\nWHAT_THEY_COULDNT_DO: \"It was impossible to obtain the lower branch of the curve of neutral stability.\" and \"the determination of the eigenvalues of \u03b1, c, and R was inaccurate at low values of \u03b1R\" because only two terms of the asymptotic expansion were used.\nBASELINE_QUOTE: The results of both integrations were the same to the fifth significant figure and indicated the low truncation error.\nMISSING: NOTHING MISSING\nPROBLEM_CLASS: 1D-eigenvalue\nCOST_CLASS: cheap\nONE_LINE_WHY: Direct numerical integration of the full Orr-Sommerfeld equation (bypassing the asymptotic expansion) would recover the missing lower neutral-stability branch and extend accuracy to low \u03b1R, which the author explicitly identified as the next step.",
+      "resources": {
+        "model": "Qwen4-35B-A3B-abliterated",
+        "gpus": 1,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 65536,
+        "node": "rack09-03",
+        "gpu_product": "L40S",
+        "latency_ms": 3676
+      }
+    }
+  ]
+}

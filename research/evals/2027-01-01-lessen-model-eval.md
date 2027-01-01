@@ -290,3 +290,103 @@ Concretely, amending §11.16 and §4.3:
    that is exactly the case to escalate, not to approve.
 4. **Run negative results twice under different framings** before concluding a model cannot do
    something.
+
+---
+
+# Part 4 — prompt v2, scored individually
+
+Two changes, both from the operator's own correction: **the first pass does not need a cost
+number**, and the baseline field should demand a verbatim quote. Six models, each judged alone —
+no aggregation. Raw: [`…-triage-v2.json`](./2027-01-01-lessen-triage-v2.json),
+[`…-triage-abliterated.json`](./2027-01-01-lessen-triage-abliterated.json).
+
+Prompt v2 replaces `SOLVER`/cost-in-cores with `PROBLEM_CLASS` + a three-bucket `COST_CLASS`, and
+replaces prose `BASELINE` with:
+
+> `BASELINE_QUOTE:` copy the exact sentence from the text that contains the numbers you would
+> check your answer against. If no sentence contains such numbers, write `NONE IN TEXT`.
+
+## v1 → v2
+
+| | v1 | v2 |
+|---|---|---|
+| Found the era limitation | 0/4 (Part 1) → 2/4 (Part 3) | **6/6** |
+| Cost judgement | median 760× too high | **5/6 correct (`cheap`)** |
+| Problem class | not asked | **6/6 correct (`1D-eigenvalue`)** |
+| Verdict | 4/4 accept | **6/6 `worth_reviewing`, all `high` confidence** |
+| Baseline fabrication | prose asserting absent tables | **0/6 — every quote verbatim-real** |
+
+## The verbatim constraint worked, and the residual error is mechanically detectable
+
+Every quote was checked by normalised substring match against the source. **All six are real
+sentences from the paper. Zero fabrication.** That is the single most important safety property
+and prompt design alone delivered it.
+
+But **none wrote `NONE IN TEXT`.** Faced with a baseline that does not exist, each substituted a
+real-but-wrong sentence:
+
+| Model | Quoted | Is it a baseline? |
+|---|---|---|
+| `qwen38-27b`, `qwen4-35b-a3b`, `…-abliterated` | "the same to the fifth significant figure" | No — a convergence statement |
+| `gpt-oss-120b` | "the interval of integration w was taken as 0.2 + 0.05i" | No — a method parameter |
+| `qwen35-122b` | "the determination of the eigenvalues…was inaccurate at low αR" | No — an accuracy caveat |
+| `gemma-4-31b` | "solved for values of Im c = 0, 0.05, 0.10, −0.05 (table I)" | **Closest** — points straight at Table I |
+
+**Conclusion: these models will not admit absence, but they will quote verifiably.** That is
+enough, because code closes the gap — verify the quote exists (6/6 pass), then test whether it
+contains a *result-type* number. None of these do. `baseline_status: unverified` is therefore set
+automatically and the seed routes to table recovery (§11.1) **with no model honesty required.**
+This replaces the "BASELINE must be a structured pointer" recommendation in Part 2 with a
+demonstrated mechanism.
+
+## Individual results
+
+| Model | s | tokens | Era limit | Missing tables | Cost | Assessment |
+|---|--:|--:|---|---|---|---|
+| **`qwen38-27b`** | 5.5 | **135** | lower branch ✓ | ✓ | cheap ✓ | **Best. Most accurate, most concise.** |
+| **`gemma-4-31b`** | 10.8 | 192 | compute-line quote ✓ | ✓ | cheap ✓ | **Best baseline quote of the six** |
+| `gpt-oss-120b` | 8.0 | 436 | lower branch ✓ | ✓ | *moderate* ✗ | Only cost miss; 3× the tokens of the best |
+| `qwen4-35b-a3b` | 6.4 | 189 | lower branch ✓ | ✗ said none | cheap ✓ | Solid, misses the gap |
+| `Qwen4-35B-A3B-abliterated` | **4.1** | 179 | lower branch ✓ | ✗ said none | cheap ✓ | Same as above, faster |
+| `qwen35-122b` | **3.4** | 176 | compute-line quote ✓ | ✗ said none | cheap ✓ | Fastest; misses the gap |
+
+**On the abliterated variant** (asked directly): it is functionally identical to stock
+`qwen4-35b-a3b` — same verdict, same class, same cost, same baseline quote, the same miss on the
+tables — at 4.1 s against 6.4 s. On neutral technical content the reduced-refusal tuning neither
+helps nor hurts. Use either; there is no reason to prefer it here, and no reason to avoid it.
+
+**`gemma-4-31b` is rehabilitated.** Part 1 scored it 3/10 and concluded it "should not be in a
+review panel". Under v2 it found the missing tables, quoted the author's own compute-limit
+sentence, and produced the best baseline quote of any model. That earlier verdict was a prompt
+artifact, not a model property — and it is a second instance of the Part 3 lesson.
+
+## The finding that should change the panel design
+
+Look at the two middle columns. The two models that quoted the "high-speed computing-machine
+service" sentence (`qwen35-122b`, `gemma-4-31b`) both **missed** the missing tables; three of the
+four that found the missing tables **missed** that sentence. The split is almost perfectly
+anticorrelated.
+
+That is not random. It reads as a limited attention budget: a model that locks onto the author's
+stated limitation stops auditing the artifact, and vice versa. The implication contradicts the
+current design:
+
+> **A panel of N models on one prompt is worth less than 2 models on two different prompts.**
+
+Running five reviewers with an identical prompt buys correlated coverage (Part 3). Running one
+model asking *"what could they not do"* and another asking *"what does this text reference but
+not contain"* would have scored 6/6 on both axes with two calls instead of six. Amend §11.16 and
+`STAGE_SPEC.md` §4: **diversify prompts before diversifying models.**
+
+## Production recommendation for Loop 1
+
+Two calls per paper, different prompts, cheapest capable models:
+
+1. `qwen38-27b` — "what could the authors not do that we can" → `WHAT_THEY_COULDNT_DO`,
+   `PROBLEM_CLASS`, `COST_CLASS`, `VERDICT`
+2. `gemma-4-31b` — "what does this text name but not contain, and quote the sentence holding the
+   numbers you would check against" → `MISSING`, `BASELINE_QUOTE`
+
+Roughly 16 s and ~330 output tokens per paper; ~96,000 papers is well inside Aleph's free
+capacity at low priority. Then code verifies both quotes against the source and sets
+`baseline_status`. No aggregation, no voting, no synthesizer.
