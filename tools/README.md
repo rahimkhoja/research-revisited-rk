@@ -111,3 +111,76 @@ analysis.
 In `~/.claude/settings.json`, merged with whatever is already there. `opus`/`sonnet`/`haiku` are
 client-side aliases onto Aleph models — they do not select Anthropic's models. This is the
 mechanism `MASTER_PLAN.md` §11.7 relies on for the per-stage `claude -p` runs.
+
+---
+
+## `triage.py` — Loop 1 stage-1 triage
+
+Runs the two versioned prompts in [`prompts/loop1/`](../prompts/README.md) over OCR papers,
+verifies every quote against the source, and **scores in code**. No model ever emits a score.
+
+```bash
+set -a; . ~/.aleph_tyk.env; set +a          # exports TYK_KEY
+
+# pilot
+python3 tools/triage.py --ocr-dir <ocr-dir> --out triage.jsonl
+
+# full corpus: nested <year>/<CATEGORY>/ layout, digest of promoted papers
+python3 tools/triage.py --ocr-dir /scratch/$USER/autonomous-researcher-v1/corpus \
+    --recursive --limit 1000 --jobs 4 \
+    --out triage.jsonl --digest TIER_A.md --digest-every 10
+
+# stats only, no API calls
+python3 tools/triage.py --report triage.jsonl
+```
+
+Appends to `--out` and **resumes**: re-running skips `doc_id`s already present, so an
+interrupted run continues where it stopped. Every record pins the prompt sha256, so a score
+always ties back to exact wording.
+
+### Environment variables
+
+| Variable | Required | Default | Notes |
+|---|---|---|---|
+| `TYK_KEY` | **yes** | — | Aleph key from `~/.aleph_tyk.env`. `ALEPH_API_KEY` also accepted |
+| `ALEPH_HOST` | no | `https://inference.vulcan.alliancecan.ca` | No trailing `/v1` |
+| `TRIAGE_MODEL_A` | no | `qwen38-27b` | Compute-signals prompt |
+| `TRIAGE_MODEL_B` | no | `gemma-4-31b` | Artifact-audit prompt |
+
+Both default models are always-on, so no cold starts and no GPU slot taken from other users.
+
+### Output
+
+`--out` is JSONL, one record per paper: `tier`, `kind`, `problem_class`, `deferral_kind`,
+`baseline_status`, `needs_wet_lab`, per-signal verification booleans, the raw model fields, and
+prompt hashes. `--digest` is a readable markdown file of tier-A papers with the verbatim quote
+that promoted each, rewritten every `--digest-every` finds — that is the file to hand a human or
+a stronger model.
+
+### Tiers (assigned by code, from verified quotes only)
+
+| Tier | Meaning | Route |
+|---|---|---|
+| **A** | Authors state a **computing** limitation | extend — highest value |
+| **B** | Approximation, sparse coverage, dispute, scope caveat, or a gap needing a lab | revisit |
+| **C** | Computable, no stated limitation | replicate — the volume tier |
+| **dud** | `experimental-only` / `survey-only` / no governing equation | skip |
+
+`needs_wet_lab: true` marks a paper whose gap needs measurements, not compute. It stays tier B
+and must not be promoted — recomputing cannot close that gap.
+
+### Calibration, 13-paper pilot (2027-01-01)
+
+These 13 were **pre-selected** as good candidates, so the 100% accept rate is expected and says
+nothing about the real corpus. The useful numbers:
+
+- tier A 23%, tier B 77%; `compute_limited` 23%, `scope_only` 15%, `needs_experiment` 8%
+- `baseline_status: missing` for **77%** — consistent with the dropped-tables problem (§11.1)
+- 19.4 s and 411 output tokens per paper → ~520 wall-hours at concurrency 1 for 96,321 papers,
+  about 5 days at `--jobs 4`, ~40M output tokens, all free on Aleph
+
+**A first run found 62% tier A.** Inspecting the quotes showed only half were computing limits —
+the rest were scope caveats, open physical questions, and one call for *experimental*
+investigation, which is a reason to demote. Verifying a quote proves provenance, not relevance;
+`classify_deferral()` was added to close that, and tier A fell to 23%. **Re-read the quotes on any
+new corpus slice** before trusting a rate.
