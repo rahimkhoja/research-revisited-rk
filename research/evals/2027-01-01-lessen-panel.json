@@ -1,0 +1,92 @@
+{
+  "prompt_sha": "9676fbebc0139cc799fc98be2b415634fc71b0fa6f501efb4b41b9e3b1d3a79b",
+  "asked_at": "2027-01-01T00:28:27-0600",
+  "models": [
+    "qwen35-122b",
+    "gpt-oss-120b",
+    "qwen38-27b",
+    "gemma-4-31b"
+  ],
+  "results": [
+    {
+      "model": "qwen35-122b",
+      "served_by": "qwen35-122b",
+      "status": 200,
+      "latency_s": 7.47,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 12180,
+      "completion_tokens": 705,
+      "text": "(a) **Recomputable Result & Solver:** The neutral stability curve (the locus of points where the imaginary part of the phase velocity $c$ is zero) in the $\\alpha$-$R$ plane for the specific case where $U_2/U_1 = 0$. This requires solving the Orr-Sommerfeld equation (Eq. 13) as a boundary value problem. A modern solver would use a **spectral collocation method** (e.g., Chebyshev polynomials) or a **shooting method with complex integration** (mimicking the paper's path in the complex plane) to find the eigenvalues $(\\alpha, c, R)$ satisfying the boundary conditions $\\phi' \\to \\pm \\alpha \\phi$ at $\\eta \\to \\pm \\infty$.\n\n(b) **Present Numerical Values:**\n*   **Asymptotic Coefficients:** $a = 1.23849316$, $a_0 = -1.23849316$, $a_1 = 1.23849316$, $a_2 = -0.30962329$, $a_3 = 0.08600647$.\n*   **Integration Step:** $w = 0.2 + 0.05i$ (used for the straight-line path in the complex plane).\n*   **Test Cases:** Specific values of $Im(c)$ used for interpolation: $0, 0.05, 0.10, -0.05$.\n*   **Missing Data:** The actual numerical values for the neutral stability curve (Table II) and the amplification/damping curves (Table I) are **not** present in the text; only the figures (Fig. 3) and the method to generate them are described.\n\n(c) **Missing References Blocking Verification:**\n*   **Table I and Table II:** The text explicitly states \"table I\" and \"table II\" contain the numerical results for damped/amplified solutions and the neutral stability curve, but the tables themselves are **missing** from the provided OCR text. Without these specific data points, one cannot verify the accuracy of a reanalysis against the original author's results.\n*   **Figure 3:** The visual plot of the neutral stability curve is referenced but not present in the text.\n*   **Reference 21:** The text refers to Reference 21 (Wasow) for a \"rigorous treatment of the asymptotic expansions,\" which is necessary to fully validate the starting conditions for the integration if one were to go beyond the first two terms of the expansion.\n\n(d) **Most Likely Silent Failure Mode:** An AI-written solver would likely fail to handle the **critical layer singularity** where $f'(\\eta) = c$. The text explicitly notes that the original integration path was moved into the complex plane (starting in the third quadrant) specifically to avoid this singularity. A naive solver using real-axis integration or an incorrect contour would encounter a division by zero (or near-zero) in the term $\\frac{f'''}{f'-c}$, leading to numerical instability or a silent convergence to a non-physical solution if the singularity is bypassed via a simple real-axis step without complex arithmetic.",
+      "resources": {
+        "model": "qwen35-122b",
+        "gpus": 4,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 131072,
+        "node": "rack01-11",
+        "gpu_product": "L40S",
+        "latency_ms": 7050
+      }
+    },
+    {
+      "model": "gpt-oss-120b",
+      "served_by": "gpt-oss-120b",
+      "status": 200,
+      "latency_s": 27.78,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 11829,
+      "completion_tokens": 1152,
+      "text": "**(a) Re\u2011computable quantitative result & modern solver**  \nThe only concrete numerical output given in the report is the *neutral\u2011stability curve* (\u03b1\u2011R data) that was obtained by solving the Orr\u2011Sommerfeld eigenvalue problem for the free\u2011boundary\u2011layer profile \\(f'(\\eta)\\).  Today this curve can be recomputed with a standard spectral Orr\u2011Sommerfeld eigen\u2011solver (e.g. a Chebyshev\u2011collocation code such as **MATLAB\u2019s `chebfun`/`eig`**, **Python\u2019s `spectralDNS`**, or the open\u2011source **Nek5000/NekRS** linear\u2011stability module).  The solver must handle the unbounded domain (e.g. map \\(\\eta\\in(-\\infty,\\infty)\\) to a finite interval with a tanh\u2011stretch) and enforce the bounded\u2011solution conditions at \\(\\pm\\infty\\).\n\n**(b) Numerical values present in the OCR text**  \n\n| Quantity | Where it appears | Value (as printed) |\n|----------|------------------|--------------------|\n| Coefficients of the asymptotic expansion (Appendix) | Appendix | \\(a=1.23849316,\\; a_0=-1.23849316,\\; a_1=1.23849316,\\; a_2=-0.30962329,\\; a_3=0.08600647\\) |\n| Derived coefficients \\(b_i, d_i, h_{ij}, K_i, l_i\\) | Appendix (symbolic formulas) | Symbolic expressions only \u2013 no numeric values for \\(c\\) or \\(\\alpha\\) are supplied. |\n| Integration step\u2011size | Text (integration scheme) | \\(w = 0.2 + 0.05 i\\) |\n| Sample disturbance growth rates used in Table\u202fI | Text (Results) | \\( \\operatorname{Im}c = 0,\\;0.05,\\;0.10,\\;-0.05\\) (no actual \u03b1 or R numbers). |\n| Qualitative statement of neutral\u2011stability curve (Table\u202fII, Fig\u202f3) | Text (Results) | No tabulated \u03b1\u2013R pairs are printed. |\n| Reynolds\u2011number definition | Symbol list | \\(R = \\delta U_1/\\nu\\) (definition only). |\n| Wave\u2011number definition | Symbol list | \\(\\alpha\\) (real). |\n\nThus the **only explicit numbers** are the asymptotic\u2011expansion coefficients and the complex step\u2011size; everything else (\u03b1, R, c eigenvalues, table entries) is missing.\n\n**(c) Missing information that blocks verification**  \n\n1. **Full tables of eigenvalues** \u2013 Table\u202fI and Table\u202fII (\u03b1, R, and corresponding complex phase speed \\(c\\)) are referenced but not reproduced in the OCR text. Without the actual \u03b1\u2013R pairs we cannot compare a recomputed neutral\u2011stability curve.  \n2. **Base\u2011flow profile** \u2013 The numerical solution of the Orr\u2011Sommerfeld equation requires the function \\(f'(\\eta)\\) (or equivalently the velocity profile) over the whole domain. The report gives only the differential equation \\(ff''+2f'''=0\\) and asymptotic forms; no tabulated or analytic expression for \\(f(\\eta)\\) is provided.  \n3. **Boundary\u2011layer thickness \\(\\delta\\) and stream\u2011velocity ratio \\(U_2/U_1\\)** \u2013 The analysis is performed for the special case \\(U_2/U_1=0\\) (one stream at rest), but the actual value of \\(\\delta\\) (or the scaling used to nondimensionalise) is never given.  \n4. **Numerical integration parameters** \u2013 Apart from the complex step \\(w\\), the number of integration points, the start\u2011up location (finite \u03b7 where asymptotics are imposed), and the stopping criterion are not specified.  \n5. **Exact definition of the secular determinant** \u2013 Equation (17) is written schematically; the matrix entries (derivatives of \\(\\phi_{1,2}\\) at \u00b1\u221e) are not expressed in a computable form.  \n6. **Reference to the \u201cstraight\u2011line path\u201d figure** \u2013 Fig.\u202f2 (the integration contour) is missing, so the exact complex\u2011plane path cannot be reproduced.  \n\nAny one of these omissions prevents a point\u2011by\u2011point verification of the original results.\n\n**(d) Most likely silent failure mode of an AI\u2011generated solver**  \n\nThe AI will most probably **mis\u2011apply the unbounded\u2011domain boundary conditions**: it will treat the free\u2011boundary\u2011layer problem as if the domain were semi\u2011infinite (like the classic Blasius case) and enforce \\(\\phi\\to0\\) only at one end, or will truncate the domain at a finite \u03b7 without the proper exponential decay factors derived from the asymptotic analysis. Because the Orr\u2011Sommerfeld operator for a doubly\u2011infinite flow has a *continuous spectrum* and a singular point where \\(f' = c\\), an incorrect treatment of the far\u2011field conditions silently yields spurious eigenvalues (often appearing stable) while the code reports convergence. This error is hard to detect because the residual of the discretised eigenproblem can be arbitrarily small even though the physical boundary conditions are violated.",
+      "resources": {
+        "model": "gpt-oss-120b",
+        "gpus": 2,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 65536,
+        "node": "rack09-04",
+        "gpu_product": "L40S",
+        "latency_ms": 27135
+      }
+    },
+    {
+      "model": "qwen38-27b",
+      "served_by": "qwen38-27b",
+      "status": 200,
+      "latency_s": 17.27,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 12180,
+      "completion_tokens": 919,
+      "text": "(a) **Quantitative Result & Solver**\nThe exact quantitative result to recompute is the **neutral stability curve** (locus of $\\alpha$ vs. $R$ where $Im(c)=0$) for the free laminar boundary layer with $U_2/U_1 = 0$.\n**Solver:** A modern **Chebyshev spectral collocation method** (or high-order finite difference) applied to the Orr-Sommerfeld equation (Eq. 13) on a truncated domain $[-L, L]$ with appropriate boundary conditions. Alternatively, a **shooting method** using a high-precision ODE solver (e.g., `scipy.integrate.solve_ivp` with `DOP853` or `Radau`) integrating from $\\eta = -\\infty$ (approximated) to $\\eta = +\\infty$ (approximated), matching the secular determinant (Eq. 17).\n\n(b) **Numerical Values Present**\nThe only specific numerical values present in the text are the **asymptotic coefficients** in the Appendix:\n*   $a = 1.23849316$\n*   $a_0 = -1.23849316$\n*   $a_1 = 1.23849316$\n*   $a_2 = -0.30962329$\n*   $a_3 = 0.08600647$\n*   Integration step size used: $w = 0.2 + 0.05i$\n*   Disturbance amplitudes tested: $Im(c) = 0, 0.05, 0.10, -0.05$\n\n(c) **Missing Information Blocking Verification**\n1.  **Table I and Table II:** The text explicitly references \"table I\" and \"table II\" containing the raw computed data points for $\\alpha$, $R$, and $c$. These tables are **absent** from the provided OCR text. Without them, you cannot verify the specific eigenvalues Lessen calculated.\n2.  **Figure 3 Data:** The \"Curve of equivalent amplification and damping\" is referenced but the figure itself is not included in the text. You cannot extract the neutral stability curve coordinates from the text alone.\n3.  **Specific $\\alpha$ values:** The text does not list the specific $\\alpha$ values for which the calculations were performed, only the method.\n\n(d) **Most Likely Silent Failure Mode**\n**Incorrect handling of the singularity at $f'(\\eta) = c$.**\nThe Orr-Sommerfeld equation (Eq. 13) has a singularity where the base flow velocity equals the phase velocity ($f' = c$). Lessen\u2019s method uses a complex integration path (straight line in the complex $\\eta$-plane) to bypass this. A modern AI-written solver using a standard real-axis spectral or finite-difference method will likely:\n1.  Fail to detect the singularity if $c$ is complex (since $f'$ is real, $f'-c$ never vanishes on the real axis, but the operator becomes stiff).\n2.  More critically, if the solver attempts to integrate on the real axis for **real** $c$ (neutral stability), it will encounter a division by zero or extreme stiffness at the critical layer.\n3.  **Silent Error:** If the solver uses a naive shooting method starting from $\\eta = -\\infty$ and $\\eta = +\\infty$ without properly accounting for the **exponential growth/decay** of the two bounded solutions $\\phi_1, \\phi_2$ versus the unbounded $\\phi_3, \\phi_4$, it may incorrectly match the boundary conditions. Specifically, if the solver does not enforce the correct asymptotic behavior (Eq. 16: $\\phi' \\to \\pm \\alpha \\phi$) at the truncated boundaries, it will produce spurious eigenvalues that appear to satisfy the determinant but are numerically unstable artifacts. The \"silent\" part is that the solver may converge to a solution that satisfies the algebraic determinant but violates the physical boundedness condition due to insufficient domain truncation or incorrect boundary condition implementation.",
+      "resources": {
+        "model": "qwen38-27b",
+        "gpus": 2,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 65536,
+        "node": "rack09-05",
+        "gpu_product": "L40S",
+        "latency_ms": 16637
+      }
+    },
+    {
+      "model": "gemma-4-31b",
+      "served_by": "gemma-4-31b",
+      "status": 200,
+      "latency_s": 13.34,
+      "finish_reason": "stop",
+      "truncated": false,
+      "prompt_tokens": 11497,
+      "completion_tokens": 273,
+      "text": "(a) **Quantitative Result:** The neutral stability curve (and curves of equivalent damping/amplification) in the $\\alpha, R$-plane.\n**Solver:** A numerical Orr-Sommerfeld solver (specifically using the provided asymptotic boundary conditions and a complex-plane integration path).\n\n(b) **Numerical Values Present:**\n*   Asymptotic coefficients for the steady-state flow: $a, a_0, a_1, a_2, a_3$.\n*   Integration step size: $w = 0.2 + 0.05i$.\n*   Target imaginary phase velocities for sampling: $Im(c) = 0, 0.05, 0.10, -0.05$.\n\n(c) **Missing Information:** Table I and Table II are referenced but not present in the text. These contain the actual computed eigenvalues ($\\alpha, c, R$) necessary to verify the solver's accuracy.\n\n(d) **Silent Failure Mode:** The solver may fail to implement the **complex integration path** (starting in the third quadrant and moving to the positive real axis). Integrating along the real axis would cause the solver to hit the singularity where $f' = c$, leading to numerical instability or incorrect eigenvalues that appear converged but are physically wrong.",
+      "resources": {
+        "model": "gemma-4-31b",
+        "gpus": 2,
+        "cpu_cores": 16.0,
+        "system_ram_mib": 65536,
+        "node": "rack09-06",
+        "gpu_product": "L40S",
+        "latency_ms": 12665
+      }
+    }
+  ]
+}
