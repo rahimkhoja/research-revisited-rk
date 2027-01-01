@@ -482,6 +482,28 @@ excellent — clean prose, correct inline LaTeX, intact headings and references 
 - Several other files reference tables in prose that do not exist in their Markdown
   (`NTRS-19930092073`: 5 references, 0 rows; `NTRS-19930092114`: 3 references, 0 rows).
 
+**Correction (2027-01-01): this is not back-matter truncation.** The paragraph above implies the
+OCR stops early and loses trailing pages. Measured across all 13 pilot PDFs, that is wrong.
+
+Of the 6 pilot papers whose PDF contains a numbered `TABLE` heading, **3 lost it and 3 kept it —
+a 50% drop rate — and position does not predict which.** A table on the *final* page survived in
+`NTRS-19930092017` (p14 of 14, 45 rows extracted) and was dropped in `NTRS-19930092040` (p9 of 9,
+0 rows). Drops occurred 8 and 4 pages from the end as well as on the last page.
+
+So the failure is **per-table extraction**, not truncation. Two consequences:
+
+1. A longer OCR output budget or a re-run will not fix it; table-structure extraction
+   (PP-StructureV3, §11.2) is required, which is what §11.2 already recommends — but for the
+   right reason, and with a different scope: affected papers **cannot be predicted from page
+   position**, so every paper that references a table must be checked.
+2. **The data is not lost, only un-extracted.** The PDFs still hold it. This is a recovery job,
+   not a re-scan, and therefore cheap.
+
+**Detecting it corpus-wide costs nothing and needs no model.** A paper whose OCR text contains a
+`table <N>` reference but zero Markdown table rows has dropped a table. That is a regex over
+96,321 files — minutes of CPU — and it sizes the problem exactly instead of estimating it.
+**Run this before any Loop 1 pass**; it also produces the work queue for table recovery.
+
 Consequences, each of which changes a plan assumption:
 
 1. **This, not retrieval, is the real justification for the geometry track in §5.** Baseline
